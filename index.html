@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Voyara</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="assets/styles.css?v=0.3.0">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand-group">
+      <button class="icon-button mobile-menu" id="mobileMenu" aria-label="Open navigation">☰</button>
+      <a class="brand" href="#dashboard" aria-label="Voyara dashboard"><span class="brand-mark">V</span><span>Voyara</span></a>
+      <button class="trip-selector" id="tripSelector" aria-haspopup="dialog"><span id="currentTripName">Japan 2025</span><span>⌄</span></button>
+    </div>
+    <div class="top-actions">
+      <span class="version-pill" id="versionPill">v0.3.0</span>
+      <button class="icon-button" id="refreshButton" title="Refresh dashboard" aria-label="Refresh dashboard">↻</button>
+      <button class="icon-button" id="settingsButton" title="Settings" aria-label="Open settings">⚙</button>
+    </div>
+  </header>
+
+  <aside class="sidebar" id="sidebar">
+    <nav aria-label="Primary">
+      <button data-view="dashboard" class="active">Overview</button>
+      <button data-view="sources">Sources</button>
+      <button data-view="settings">Settings</button>
+    </nav>
+    <div class="sidebar-note">
+      <strong>Read-only by design</strong>
+      <span>Edit the original source, then refresh Voyara.</span>
+    </div>
+  </aside>
+
+  <main id="mainContent">
+    <section class="view active" id="dashboardView">
+      <div class="trip-heading">
+        <div>
+          <p class="eyebrow">Whole-trip overview</p>
+          <h1 id="tripTitle">Japan 2025</h1>
+          <p class="trip-meta" id="tripMeta"></p>
+        </div>
+        <div class="trip-summary" id="tripSummary"></div>
+      </div>
+
+      <div class="dashboard-grid">
+        <section class="map-panel panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">Interactive trip map</p><h2>All places and route</h2></div>
+            <button class="text-button" id="fitMapButton">Fit trip</button>
+          </div>
+          <div id="map" aria-label="Interactive map of trip places"></div>
+          <div class="map-legend" id="mapLegend"></div>
+        </section>
+
+        <section class="support-column" aria-label="Trip supporting summaries">
+          <article class="summary-tile"><span>Dates</span><strong id="tileDates"></strong></article>
+          <article class="summary-tile"><span>Places</span><strong id="tilePlaces"></strong></article>
+          <article class="summary-tile"><span>Events</span><strong id="tileEvents"></strong></article>
+          <article class="summary-tile warning-tile"><span>Alerts</span><strong id="tileAlerts"></strong><small id="alertPreview"></small></article>
+          <article class="summary-tile"><span>Sources</span><strong id="tileSources"></strong></article>
+        </section>
+
+        <section class="overview-panel panel">
+          <div class="panel-heading">
+            <div><p class="eyebrow">Every day at a glance</p><h2>Morning · Afternoon · Evening</h2></div>
+            <div class="overview-actions"><button class="text-button" id="previousDay">←</button><button class="text-button" id="nextDay">→</button></div>
+          </div>
+          <div class="overview-table-wrap">
+            <table class="overview-table">
+              <thead><tr><th>Date / city</th><th>Morning</th><th>Afternoon</th><th>Evening</th></tr></thead>
+              <tbody id="overviewBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="view" id="sourcesView">
+      <div class="page-heading"><div><p class="eyebrow">Reference library</p><h1>Sources</h1><p>Voyara copies local imports into its browser-private project library. Original sources remain authoritative.</p></div></div>
+      <div class="source-toolbar panel">
+        <label class="drop-zone" id="dropZone" for="fileInput"><strong>Drop files anywhere here</strong><span>or choose XLSX, CSV, JSON, TXT, Markdown, PDF, or images</span><input id="fileInput" type="file" multiple hidden></label>
+        <div class="url-add"><label for="sourceUrl">Add open source URL</label><div><input id="sourceUrl" type="url" placeholder="https://docs.google.com/..."><button id="addUrlButton">Add source</button></div></div>
+      </div>
+      <div class="source-status-row"><span id="sourceCountText">0 project sources</span><button class="text-button" id="reprocessButton">Reprocess copied files</button></div>
+      <div id="sourceCards" class="source-cards"></div>
+    </section>
+
+    <section class="view" id="settingsView">
+      <div class="page-heading"><div><p class="eyebrow">Configuration and diagnostics</p><h1>Settings</h1><p>Inspect the running version, source workbook, map behavior, cache, and device preferences.</p></div></div>
+      <div class="settings-grid">
+        <section class="settings-card panel"><h2>Application</h2><dl><div><dt>Product</dt><dd>Voyara</dd></div><div><dt>App version</dt><dd id="settingsVersion"></dd></div><div><dt>Build date</dt><dd id="settingsBuild"></dd></div><div><dt>Workbook schema</dt><dd id="settingsWorkbookSchema"></dd></div><div><dt>Cache schema</dt><dd id="settingsCacheSchema"></dd></div></dl></section>
+        <section class="settings-card panel"><h2>Workbook</h2><label>Published workbook or XLSX URL<input id="workbookUrl" type="url" placeholder="https://docs.google.com/spreadsheets/... or .xlsx URL"></label><div class="button-row"><button id="saveWorkbookUrl">Save URL</button><button class="secondary" id="loadWorkbookUrl">Load workbook</button></div><p class="helper" id="workbookStatus">No workbook loaded.</p></section>
+        <section class="settings-card panel"><h2>Dashboard</h2><label>Visible lines per time block<select id="visibleLines"><option value="2">2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option><option value="5">5 lines</option></select></label><label class="check-row"><input type="checkbox" id="fitBoundsSetting"> Fit map to trip when switching trips</label><label class="check-row"><input type="checkbox" id="hideScrollbarSetting"> Hide scrollbars inside rounded panels</label></section>
+        <section class="settings-card panel"><h2>Source import</h2><dl><div><dt>Default mode</dt><dd>Copy into project</dd></div><div><dt>Local project library</dt><dd>IndexedDB</dd></div><div><dt>Authoritative editing</dt><dd>Original source only</dd></div></dl><button class="danger" id="clearLibraryButton">Clear copied source library</button></section>
+        <section class="settings-card panel"><h2>Version compatibility</h2><p id="compatibilityText">Voyara will compare the workbook schema with this app before loading.</p><a href="CHANGELOG.md" target="_blank">Open release notes</a></section>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="tripModal" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tripModalTitle">
+    <div class="modal-heading"><h2 id="tripModalTitle">Choose a trip</h2><button class="icon-button" id="closeTripModal" aria-label="Close">×</button></div>
+    <div id="tripOptions" class="trip-options"></div>
+  </div>
+</div>
+
+<aside class="detail-pane" id="detailPane" aria-hidden="true">
+  <div class="detail-heading"><div><p class="eyebrow" id="detailEyebrow">Trip detail</p><h2 id="detailTitle"></h2></div><button class="icon-button" id="closeDetail" aria-label="Close detail">×</button></div>
+  <div id="detailBody"></div>
+</aside>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script type="module" src="src/app.js?v=0.3.0"></script>
+</body>
+</html>
