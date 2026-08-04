@@ -41,16 +41,115 @@ function parseCsv(text) {
   return rows;
 }
 
+function slug(value='') {
+  return String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'place';
+}
+
+function weatherText(value) {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object') return value.summary || value.description || '';
+  return '';
+}
+
+function normalizePlace(place,index,usedIds) {
+  const base=place?.id || `${slug(place?.city || 'trip')}-${slug(place?.name || `place-${index+1}`)}`;
+  let id=base, suffix=2;
+  while (usedIds.has(id)) id=`${base}-${suffix++}`;
+  usedIds.add(id);
+  const aliases=Array.isArray(place?.aliases) ? place.aliases : [];
+  return {
+    ...place,
+    id,
+    name:String(place?.name || `Place ${index+1}`),
+    city:String(place?.city || ''),
+    category:String(place?.category || 'Destination'),
+    aliases:aliases.map(String).filter(Boolean),
+    lat:Number(place?.lat),
+    lng:Number(place?.lng)
+  };
+}
+
+function assignEventPlace(event,places) {
+  if (!event || typeof event !== 'object') return event;
+  if (event.placeId && places.some(place=>place.id===event.placeId)) return event;
+  const haystack=`${event.title || ''} ${event.text || ''}`.toLowerCase();
+  let best=null;
+  for (const place of places) {
+    const terms=[place.name,...place.aliases].map(value=>String(value||'').trim().toLowerCase()).filter(value=>value.length>=4);
+    const score=Math.max(0,...terms.filter(term=>haystack.includes(term)).map(term=>term.length));
+    if (score && (!best || score>best.score)) best={id:place.id,score};
+  }
+  return best ? {...event,placeId:best.id} : event;
+}
+
+function normalizeTrip(trip) {
+  const usedIds=new Set();
+  const places=(Array.isArray(trip?.places)?trip.places:[])
+    .map((place,index)=>normalizePlace(place,index,usedIds))
+    .filter(place=>Number.isFinite(place.lat) && Number.isFinite(place.lng));
+  const days=(Array.isArray(trip?.days)?trip.days:[]).map(day=>({
+    ...day,
+    morning:(Array.isArray(day?.morning)?day.morning:[]).map(event=>assignEventPlace(event,places)),
+    afternoon:(Array.isArray(day?.afternoon)?day.afternoon:[]).map(event=>assignEventPlace(event,places)),
+    evening:(Array.isArray(day?.evening)?day.evening:[]).map(event=>assignEventPlace(event,places))
+  }));
+  return {
+    ...trip,
+    id:String(trip?.id || slug(trip?.name || trip?.title || 'trip')),
+    name:String(trip?.name || trip?.title || 'Untitled trip'),
+    title:String(trip?.title || trip?.name || 'Untitled trip'),
+    weather:weatherText(trip?.weather),
+    days,
+    places,
+    transportation:Array.isArray(trip?.transportation)?trip.transportation:[],
+    reservations:Array.isArray(trip?.reservations)?trip.reservations:[],
+    tasks:Array.isArray(trip?.tasks)?trip.tasks:[],
+    alerts:Array.isArray(trip?.alerts)?trip.alerts:[],
+    sources:Array.isArray(trip?.sources)?trip.sources:[]
+  };
+}
+
+function tripDateValue(trip) {
+  if (!trip.startDate) return null;
+  const value=new Date(`${trip.startDate}T12:00:00`).getTime();
+  return Number.isFinite(value) ? value : null;
+}
+
+function sortTripsForDefault(trips) {
+  const today=new Date(); today.setHours(0,0,0,0);
+  const now=today.getTime();
+  return [...trips].sort((a,b)=>{
+    const ad=tripDateValue(a), bd=tripDateValue(b);
+    if (ad===null && bd===null) return a.name.localeCompare(b.name);
+    if (ad===null) return 1;
+    if (bd===null) return -1;
+    const aFuture=ad>=now, bFuture=bd>=now;
+    if (aFuture!==bFuture) return aFuture ? -1 : 1;
+    return aFuture ? ad-bd : bd-ad;
+  });
+}
+
+function workbookDiagnostics(trips,workbookUrl) {
+  const eventCount=trips.reduce((sum,trip)=>sum+(trip.days||[]).reduce((daySum,day)=>daySum+
+    ['morning','afternoon','evening'].reduce((periodSum,period)=>periodSum+(day[period]||[]).length,0),0),0);
+  const placeCount=trips.reduce((sum,trip)=>sum+(trip.places||[]).length,0);
+  const linkedEventCount=trips.reduce((sum,trip)=>sum+(trip.days||[]).reduce((daySum,day)=>daySum+
+    ['morning','afternoon','evening'].reduce((periodSum,period)=>periodSum+(day[period]||[]).filter(event=>event.placeId).length,0),0),0);
+  return {loadedAt:new Date().toISOString(),tripCount:trips.length,eventCount,placeCount,linkedEventCount,workbookUrl};
+}
+
 function parseTripsCsv(text) {
   const rows=parseCsv(text);
   if (!rows.length) return [];
   const headers=rows[0].map(value=>String(value||'').trim().toLowerCase());
   const jsonIndex=headers.findIndex(value=>['trip_json','json','tripjson'].includes(value));
   const index=jsonIndex>=0?jsonIndex:2;
-  return rows.slice(1).map(row=>{
-    try { return JSON.parse(row[index] || ''); }
+  const trips=rows.slice(1).map(row=>{
+    try { return normalizeTrip(JSON.parse(row[index] || '')); }
     catch { return null; }
   }).filter(trip=>trip && trip.id && (trip.name || trip.title));
+  return sortTripsForDefault(trips);
 }
 
 async function fetchWorkbookTrips(workbookUrl) {
@@ -79,16 +178,25 @@ async function loadTrips() {
   const workbookUrl=localStorage.getItem(WORKBOOK_KEY) || '';
   window.__VOYARA_WORKBOOK_URL__=workbookUrl;
   window.__VOYARA_WORKBOOK_ERROR__='';
+  window.__VOYARA_WORKBOOK_DIAGNOSTICS__=null;
   if (!workbookUrl) return [emptyTrip()];
   try {
     const trips=await fetchWorkbookTrips(workbookUrl);
+    const diagnostics=workbookDiagnostics(trips,workbookUrl);
     window.__VOYARA_WORKBOOK_TRIP_COUNT__=trips.length;
+    window.__VOYARA_WORKBOOK_DIAGNOSTICS__=diagnostics;
     return trips;
   } catch (error) {
     console.error('Voyara private workbook could not be loaded.',error);
     window.__VOYARA_WORKBOOK_ERROR__=error.message;
     return [emptyTrip(`Voyara could not read the connected workbook: ${error.message}`)];
   }
+}
+
+function diagnosticMessage(diagnostics) {
+  if (!diagnostics) return '';
+  const time=new Date(diagnostics.loadedAt).toLocaleString();
+  return `${diagnostics.tripCount} trip(s), ${diagnostics.eventCount} events, ${diagnostics.placeCount} mapped places, ${diagnostics.linkedEventCount} map-linked events. Loaded ${time}.`;
 }
 
 function installWorkbookSettings() {
@@ -115,13 +223,14 @@ function installWorkbookSettings() {
   input.value=localStorage.getItem(WORKBOOK_KEY) || '';
   const showStatus=(message,state='')=>{status.textContent=message;status.dataset.state=state;};
   if (window.__VOYARA_WORKBOOK_ERROR__) showStatus(`Connection error: ${window.__VOYARA_WORKBOOK_ERROR__}`,'error');
-  else if (input.value) showStatus(`Connected. ${window.__VOYARA_WORKBOOK_TRIP_COUNT__||0} trip(s) loaded.`,'success');
+  else if (input.value) showStatus(`Connected. ${diagnosticMessage(window.__VOYARA_WORKBOOK_DIAGNOSTICS__)}`,'success');
   else showStatus('No workbook connected. Voyara is showing its empty dashboard shell.');
 
   card.querySelector('#saveVoyaraWorkbookUrl').onclick=()=>{
     const value=normalizeWorkbookUrl(input.value);
     if (!csvUrl(value)) { showStatus('Enter a valid Google Sheets URL.','error'); return; }
     localStorage.setItem(WORKBOOK_KEY,value);
+    localStorage.removeItem('voyara.activeTrip');
     location.reload();
   };
   card.querySelector('#testVoyaraWorkbookUrl').onclick=async()=>{
@@ -129,12 +238,13 @@ function installWorkbookSettings() {
     showStatus('Testing workbook connection…');
     try {
       const trips=await fetchWorkbookTrips(value);
-      showStatus(`Connection successful. ${trips.length} trip(s) found.`,'success');
+      showStatus(`Connection successful. ${diagnosticMessage(workbookDiagnostics(trips,value))}`,'success');
     } catch (error) { showStatus(`Connection failed: ${error.message}`,'error'); }
   };
   card.querySelector('#reloadVoyaraWorkbook').onclick=()=>location.reload();
   card.querySelector('#clearVoyaraWorkbookUrl').onclick=()=>{
     localStorage.removeItem(WORKBOOK_KEY);
+    localStorage.removeItem('voyara.activeTrip');
     location.reload();
   };
 }
