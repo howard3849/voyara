@@ -30,6 +30,10 @@ The launchers resolve the repository relative to their own `dev/` folder rather 
 
 ## Version history
 
+### 0.7.0 — Complete private trip library and workbook health report
+
+Rescanned the China, Japan, England, DTLA, Hsin-fang, and Family Vacation sources. The private workbook now contains ten structured trip records, including four separate family-vacation candidates, with daily events, mapped places, transport, reservations, tasks, deadlines, and source provenance. Added a `DataQuality` worksheet and an expandable trip-level health report in Settings covering event counts, mapped places, map-link coverage, empty days, broken links, unmapped places, and unresolved dates.
+
 ### 0.6.1 — Mapped private trips and workbook diagnostics
 
 Added place normalization, stable place IDs, alias-based itinerary-to-place linking, route generation, richer connection diagnostics, weather normalization, and safer active-trip reconciliation. Rebuilt the private Copenhagen–Stockholm–Scotland workbook with its complete 18-day itinerary, mapped destinations and activity locations, tasks, costs, food, attractions, transportation, and reservations.
