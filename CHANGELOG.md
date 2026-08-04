@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — 2026-08-03
+
+- Removed bundled personal itinerary records from the public application data module.
+- Removed the repository-hosted workbook template that contained private trip material.
+- Added a private Google Sheets workbook loader using the `TripsJSON` worksheet.
+- Added a Settings card for saving, testing, reloading, and disconnecting the private workbook URL.
+- Stored the private workbook URL only in browser localStorage.
+- Added an empty dashboard shell when no workbook is connected or the workbook cannot be read.
+- Added one-time `?workbook=` connection support that removes the URL parameter after saving it.
+- Added workbook validation, trip-count status, explicit connection errors, and no-store refresh requests.
+- Corrected the Settings icon to preserve a centered square aspect ratio.
+- Updated public asset cache references and all active version references to 0.6.0.
+
 ## 0.5.5 — 2026-08-03
 
 - Added line-style icons to every left-navigation item.
