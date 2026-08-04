@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f7fa"><title>Itinerary Dashboard</title><link rel="stylesheet" href="styles.css"></head><body>
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="brand-mark">✦</span><span>Itinerary</span></div>
+    <button class="trip-switch" id="tripSwitch"><span><small>Current trip</small><strong id="sidebarTrip">Select trip</strong></span><b>⌄</b></button>
+    <nav id="mainNav">
+      <button data-view="all"><span>◫</span><b>All Trips</b></button>
+      <button data-view="dashboard" class="active"><span>⌂</span><b>Dashboard</b></button>
+      <button data-view="travel"><span>◎</span><b>Travel Mode</b></button>
+      <button data-view="itinerary"><span>◷</span><b>Itinerary</b></button>
+      <button data-view="bookings"><span>▣</span><b>Bookings</b></button>
+      <button data-view="transport"><span>⇄</span><b>Transportation</b></button>
+      <button data-view="places"><span>⌖</span><b>Places</b></button>
+      <button data-view="sources"><span>↗</span><b>Sources</b></button>
+    </nav>
+    <div class="sidebar-actions"><button id="connectGoogle">Connect Google</button><button id="importFolder">Import trip folder</button></div>
+  </aside>
+  <main>
+    <header class="topbar"><button class="icon mobile-only" id="menuButton">☰</button><button class="top-trip" id="topTrip"><span id="topTripName">Select trip</span>⌄</button><div class="top-actions"><span id="connectionState">Sample data</span><button class="icon" id="refreshButton">↻</button></div></header>
+    <div id="viewRoot" class="view-root"></div>
+  </main>
+</div>
+<nav class="mobile-nav" id="mobileNav"><button data-view="travel">Today</button><button data-view="itinerary">Itinerary</button><button data-view="bookings">Bookings</button><button data-view="places">Places</button><button data-view="dashboard">More</button></nav>
+<div class="overlay" id="tripOverlay"><section class="dialog"><header><h2>Select a trip</h2><button class="icon close-dialog">×</button></header><div id="tripList" class="trip-list"></div><button class="primary" id="newTripButton">+ New trip</button></section></div>
+<div class="overlay" id="editOverlay"><form class="dialog" id="tripForm"><header><h2 id="tripFormTitle">New trip</h2><button type="button" class="icon close-edit">×</button></header><input type="hidden" id="editTripId"><label>Name<input id="editName" required></label><label>Dates<input id="editDates" placeholder="Sep 17–25, 2027"></label><label>Cities<input id="editCities" placeholder="Osaka, Kyoto"></label><label>Status<select id="editStatus"><option>idea</option><option selected>planning</option><option>upcoming</option><option>active</option><option>past</option><option>archived</option></select></label><label>Summary<textarea id="editSummary" rows="4"></textarea></label><div class="form-actions"><button type="button" class="danger" id="deleteTripButton">Delete</button><button class="primary">Save trip</button></div></form></div>
+<div class="overlay" id="syncOverlay"><form class="dialog" id="syncForm"><header><h2>Import a Google Drive trip folder</h2><button type="button" class="icon close-sync">×</button></header><label>Find folders<input id="folderSearch" value="trip"></label><button type="button" class="secondary" id="findFolders">Search Drive</button><label>Folder<select id="folderSelect"><option>Search first</option></select></label><label>Trip name<input id="newTripName" required></label><label>Optional Gmail query<input id="gmailQuery" placeholder='"Japan" newer_than:2y'></label><p class="muted">Version 0.2 reads Docs, Sheets, text files, and matching Gmail metadata. Unsupported files remain visible as sources in later releases.</p><button class="primary">Import and build dashboard</button><p id="syncMessage" class="muted"></p></form></div>
+<script src="app.js"></script></body></html>

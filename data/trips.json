@@ -1,0 +1,555 @@
+{
+  "activeTripId": "abc-1785797901873",
+  "trips": [
+    {
+      "id": "abc-1785797901873",
+      "name": "ABC",
+      "status": "planning",
+      "dates": "Dates not found",
+      "cities": [],
+      "travelers": null,
+      "readiness": 0,
+      "weather": "Not found",
+      "summary": "",
+      "alerts": [],
+      "today": [],
+      "itinerary": [],
+      "bookings": [],
+      "transport": [],
+      "places": [],
+      "tasks": [],
+      "emergency": [],
+      "sources": [],
+      "createdAt": "2026-08-03T22:58:21.873Z",
+      "updatedAt": "2026-08-03T22:58:21.873Z",
+      "lastSyncAt": null
+    },
+    {
+      "id": "japan-2025",
+      "name": "Japan 2025",
+      "status": "past",
+      "dates": "Sep 17–25, 2025",
+      "cities": [
+        "Osaka",
+        "Kyoto"
+      ],
+      "travelers": 3,
+      "readiness": 82,
+      "weather": "Highs 88–75°F · Lows 73–58°F",
+      "summary": "Nine-day Osaka and Kyoto trip assembled from freeform planning notes.",
+      "alerts": [
+        {
+          "level": "warning",
+          "title": "Kyoto → KIX transfer",
+          "detail": "Reservation still needed; taxi estimate $155 or van service around $200."
+        },
+        {
+          "level": "info",
+          "title": "Immigration forms",
+          "detail": "Each traveler files Visit Japan Web separately before customs."
+        }
+      ],
+      "today": [
+        {
+          "time": "12:00 PM",
+          "title": "World Expo 2025",
+          "place": "Osaka",
+          "status": "confirmed"
+        },
+        {
+          "time": "6:30 PM",
+          "title": "Tombori River Cruise",
+          "place": "Dotonbori",
+          "status": "planned"
+        }
+      ],
+      "bookings": [
+        {
+          "type": "Hotel",
+          "title": "Candeo Osaka Hotel The Tower",
+          "detail": "Osaka stay",
+          "status": "confirmed"
+        },
+        {
+          "type": "Hotel",
+          "title": "Hotel Kanra Kyoto",
+          "detail": "Kyoto stay",
+          "status": "confirmed"
+        },
+        {
+          "type": "Rail",
+          "title": "Osaka → Kyoto",
+          "detail": "JR · approx. ¥1,670 pp · 54 min",
+          "status": "planned"
+        }
+      ],
+      "transport": [
+        {
+          "from": "KIX",
+          "to": "Osaka hotel",
+          "mode": "Taxi",
+          "status": "confirmed"
+        },
+        {
+          "from": "Osaka Station",
+          "to": "Kyoto Station",
+          "mode": "JR",
+          "status": "planned"
+        },
+        {
+          "from": "Kyoto",
+          "to": "KIX",
+          "mode": "Taxi / van",
+          "status": "needs-review"
+        }
+      ],
+      "places": [
+        {
+          "name": "Osaka Central Hospital",
+          "category": "Medical",
+          "city": "Osaka"
+        },
+        {
+          "name": "Koseikai Takeda Hospital",
+          "category": "Medical",
+          "city": "Kyoto"
+        },
+        {
+          "name": "NEW Taihou",
+          "category": "Restaurant",
+          "city": "Kyoto"
+        },
+        {
+          "name": "Hanshin Dai-Shokudo",
+          "category": "Restaurant",
+          "city": "Osaka"
+        }
+      ],
+      "sources": [
+        {
+          "title": "2025 Pa/Ma Japan Planning Resources",
+          "type": "Google Doc",
+          "url": "https://docs.google.com/document/d/1PhyUXsEfyQL11TMqkpoC7a-CxSAS-jz0UDCRpNwoJJI"
+        }
+      ],
+      "itinerary": [
+        {
+          "date": "Sep 17–25, 2025",
+          "city": "Osaka",
+          "events": [
+            {
+              "time": "12:00 PM",
+              "title": "World Expo 2025",
+              "place": "Osaka",
+              "status": "confirmed"
+            },
+            {
+              "time": "6:30 PM",
+              "title": "Tombori River Cruise",
+              "place": "Dotonbori",
+              "status": "planned"
+            }
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "Reserve Kyoto to KIX transfer",
+          "status": "needs-review",
+          "priority": "high"
+        },
+        {
+          "title": "Complete Visit Japan Web for all travelers",
+          "status": "planned",
+          "priority": "high"
+        },
+        {
+          "title": "Print itinerary",
+          "status": "planned",
+          "priority": "medium"
+        }
+      ],
+      "emergency": [
+        {
+          "type": "Emergency",
+          "label": "Fire / Ambulance / Rescue",
+          "value": "119"
+        },
+        {
+          "type": "Emergency",
+          "label": "Police",
+          "value": "110"
+        },
+        {
+          "type": "Medical",
+          "label": "Osaka Central Hospital",
+          "value": "Osaka"
+        },
+        {
+          "type": "Medical",
+          "label": "Koseikai Takeda Hospital",
+          "value": "Kyoto"
+        }
+      ]
+    },
+    {
+      "id": "china-2025",
+      "name": "China 2025",
+      "status": "past",
+      "dates": "Oct 25–Nov 15, 2025",
+      "cities": [
+        "Hong Kong",
+        "Guangzhou",
+        "Shanghai",
+        "Xi’an",
+        "Chengdu",
+        "Chongqing"
+      ],
+      "travelers": null,
+      "readiness": 68,
+      "weather": "Not found",
+      "summary": "Multi-city calendar with flights, trains, hotels, games, tours, and candidate activities.",
+      "alerts": [
+        {
+          "level": "warning",
+          "title": "Guangzhou overnight",
+          "detail": "Final routing is undecided: train to Hong Kong or stay in Guangzhou."
+        }
+      ],
+      "today": [
+        {
+          "time": "11:15 PM",
+          "title": "Flight to Hong Kong",
+          "place": "SFO",
+          "status": "planned"
+        },
+        {
+          "time": "5:45 AM",
+          "title": "Arrive Hong Kong",
+          "place": "HKG",
+          "status": "planned"
+        },
+        {
+          "time": "11:37 AM",
+          "title": "Train to Guangzhou",
+          "place": "Hong Kong",
+          "status": "planned"
+        }
+      ],
+      "bookings": [
+        {
+          "type": "Hotel",
+          "title": "The Middle House",
+          "detail": "Shanghai",
+          "status": "planned"
+        },
+        {
+          "type": "Hotel",
+          "title": "西安東舍酒店",
+          "detail": "Xi’an",
+          "status": "planned"
+        },
+        {
+          "type": "Hotel",
+          "title": "春熙路太古里怡程酒店",
+          "detail": "Chengdu",
+          "status": "planned"
+        },
+        {
+          "type": "Hotel",
+          "title": "重庆复古阁楼酒店",
+          "detail": "Chongqing",
+          "status": "planned"
+        }
+      ],
+      "transport": [
+        {
+          "from": "Hong Kong",
+          "to": "Guangzhou",
+          "mode": "Train",
+          "status": "planned"
+        },
+        {
+          "from": "Shanghai",
+          "to": "Xi’an",
+          "mode": "Train",
+          "status": "planned"
+        },
+        {
+          "from": "Xi’an",
+          "to": "Chengdu",
+          "mode": "Train",
+          "status": "planned"
+        },
+        {
+          "from": "Chengdu",
+          "to": "Chongqing",
+          "mode": "Train",
+          "status": "planned"
+        }
+      ],
+      "places": [
+        {
+          "name": "Terracotta Warriors",
+          "category": "Attraction",
+          "city": "Xi’an"
+        },
+        {
+          "name": "Dujiangyan Panda Base",
+          "category": "Attraction",
+          "city": "Chengdu"
+        },
+        {
+          "name": "1000 Trees Mall",
+          "category": "Shopping",
+          "city": "Shanghai"
+        },
+        {
+          "name": "枇杷园食为鲜火锅",
+          "category": "Restaurant",
+          "city": "Chongqing"
+        }
+      ],
+      "sources": [
+        {
+          "title": "China Planning",
+          "type": "Google Sheet",
+          "url": "https://docs.google.com/spreadsheets/d/1G8E3wVs82WX-5YwIifOYbOCqUvr4gdnRoBUqISQnMmY"
+        }
+      ],
+      "itinerary": [
+        {
+          "date": "Oct 25–Nov 15, 2025",
+          "city": "Hong Kong",
+          "events": [
+            {
+              "time": "11:15 PM",
+              "title": "Flight to Hong Kong",
+              "place": "SFO",
+              "status": "planned"
+            },
+            {
+              "time": "5:45 AM",
+              "title": "Arrive Hong Kong",
+              "place": "HKG",
+              "status": "planned"
+            },
+            {
+              "time": "11:37 AM",
+              "title": "Train to Guangzhou",
+              "place": "Hong Kong",
+              "status": "planned"
+            }
+          ]
+        }
+      ],
+      "tasks": [],
+      "emergency": []
+    },
+    {
+      "id": "dtla",
+      "name": "DTLA Road Trip",
+      "status": "planning",
+      "dates": "Apr 1–5",
+      "cities": [
+        "Los Angeles",
+        "Long Beach",
+        "Santa Monica",
+        "Buena Park",
+        "Solvang"
+      ],
+      "travelers": null,
+      "readiness": 55,
+      "weather": "Not found",
+      "summary": "Five-day driving itinerary with daily focus areas, food, tickets, hotels, timing, and rain backups.",
+      "alerts": [
+        {
+          "level": "info",
+          "title": "Timed tickets",
+          "detail": "RMS Queen Mary, The Broad, and Pirate Dinner Adventure require tickets or reservations."
+        }
+      ],
+      "today": [
+        {
+          "time": "Morning",
+          "title": "Drive SF → LA",
+          "place": "I-5",
+          "status": "planned"
+        },
+        {
+          "time": "Evening",
+          "title": "Arrive Los Angeles",
+          "place": "LA",
+          "status": "planned"
+        }
+      ],
+      "bookings": [
+        {
+          "type": "Ticket",
+          "title": "RMS Queen Mary tour",
+          "detail": "Paid",
+          "status": "planned"
+        },
+        {
+          "type": "Ticket",
+          "title": "The Broad",
+          "detail": "Free timed reservation",
+          "status": "planned"
+        },
+        {
+          "type": "Hotel",
+          "title": "citizenM Los Angeles Downtown",
+          "detail": "Day 3",
+          "status": "planned"
+        }
+      ],
+      "transport": [
+        {
+          "from": "San Francisco",
+          "to": "Los Angeles",
+          "mode": "Drive",
+          "status": "planned"
+        }
+      ],
+      "places": [
+        {
+          "name": "The Broad",
+          "category": "Museum",
+          "city": "Los Angeles"
+        },
+        {
+          "name": "Grand Central Market",
+          "category": "Food",
+          "city": "Los Angeles"
+        },
+        {
+          "name": "Santa Monica Pier",
+          "category": "Attraction",
+          "city": "Santa Monica"
+        }
+      ],
+      "sources": [
+        {
+          "title": "DTLA Itinerary",
+          "type": "Google Sheet",
+          "url": "https://docs.google.com/spreadsheets/d/1IxXO39HzcEjomBWrxjlbrSG7UREb6bwxXGKNMd9pxFU"
+        }
+      ],
+      "itinerary": [
+        {
+          "date": "Apr 1–5",
+          "city": "Los Angeles",
+          "events": [
+            {
+              "time": "Morning",
+              "title": "Drive SF → LA",
+              "place": "I-5",
+              "status": "planned"
+            },
+            {
+              "time": "Evening",
+              "title": "Arrive Los Angeles",
+              "place": "LA",
+              "status": "planned"
+            }
+          ]
+        }
+      ],
+      "tasks": [],
+      "emergency": []
+    },
+    {
+      "id": "hsin-fang",
+      "name": "Hsin-fang Visit",
+      "status": "past",
+      "dates": "Jul 15–Aug 10",
+      "cities": [
+        "San Francisco",
+        "Carmel Valley",
+        "Napa",
+        "Palo Alto",
+        "Sausalito"
+      ],
+      "travelers": null,
+      "readiness": 90,
+      "weather": "Not found",
+      "summary": "Bilingual family-visit calendar with hosts, participants, lodging, and day-level activities.",
+      "alerts": [],
+      "today": [
+        {
+          "time": "8:25 PM",
+          "title": "Arrive SFO · BR028",
+          "place": "SFO",
+          "status": "confirmed"
+        },
+        {
+          "time": "All day",
+          "title": "Rest day",
+          "place": "San Mateo",
+          "status": "planned"
+        }
+      ],
+      "bookings": [
+        {
+          "type": "Flight",
+          "title": "BR028 arrival",
+          "detail": "8:25 PM",
+          "status": "confirmed"
+        },
+        {
+          "type": "Flight",
+          "title": "BR007 departure",
+          "detail": "1:00 PM",
+          "status": "confirmed"
+        }
+      ],
+      "transport": [],
+      "places": [
+        {
+          "name": "Salesforce Park",
+          "category": "Attraction",
+          "city": "San Francisco"
+        },
+        {
+          "name": "SFMoMA",
+          "category": "Museum",
+          "city": "San Francisco"
+        },
+        {
+          "name": "Carmel Valley",
+          "category": "Stay",
+          "city": "Carmel Valley"
+        }
+      ],
+      "sources": [
+        {
+          "title": "Hsin-fang itinerary",
+          "type": "Google Sheet",
+          "url": "https://docs.google.com/spreadsheets/d/1e02a8YLWuKzV7Cu-tbZwgMhtv2I1GfjaicTCbolomJI"
+        }
+      ],
+      "itinerary": [
+        {
+          "date": "Jul 15–Aug 10",
+          "city": "San Francisco",
+          "events": [
+            {
+              "time": "8:25 PM",
+              "title": "Arrive SFO · BR028",
+              "place": "SFO",
+              "status": "confirmed"
+            },
+            {
+              "time": "All day",
+              "title": "Rest day",
+              "place": "San Mateo",
+              "status": "planned"
+            }
+          ]
+        }
+      ],
+      "tasks": [],
+      "emergency": []
+    }
+  ]
+}
