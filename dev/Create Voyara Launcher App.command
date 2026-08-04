@@ -1,6 +1,7 @@
 #!/bin/zsh
 
-PROJECT_DIR="/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 APP_PATH="$HOME/Applications/Voyara.app"
 PORT="${PORT:-8787}"
 
@@ -16,7 +17,8 @@ fi
 
 SCRIPT=$(cat <<APPLESCRIPT
 on run
-  set projectDir to "/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara"
+  set homeDir to POSIX path of (path to home folder)
+  set projectDir to homeDir & "Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara"
   set appVersion to do shell script "tr -d '[:space:]' < " & quoted form of (projectDir & "/VERSION")
   set baseURL to "http://127.0.0.1:${PORT}"
   set appURL to baseURL & "/?release=" & appVersion

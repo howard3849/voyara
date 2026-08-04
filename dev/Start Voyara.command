@@ -1,6 +1,7 @@
 #!/bin/zsh
 
-PROJECT_DIR="/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+PROJECT_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 PORT="${PORT:-8787}"
 BASE_URL="http://127.0.0.1:${PORT}"
 
