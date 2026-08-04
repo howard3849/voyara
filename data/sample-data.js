@@ -130,13 +130,32 @@ function sortTripsForDefault(trips) {
   });
 }
 
+function tripQuality(trip) {
+  const days=trip.days||[];
+  const events=days.flatMap(day=>['morning','afternoon','evening'].flatMap(period=>day[period]||[]));
+  const placeIds=new Set((trip.places||[]).map(place=>place.id).filter(Boolean));
+  const linkedEvents=events.filter(event=>event.placeId&&placeIds.has(event.placeId)).length;
+  const brokenLinks=events.filter(event=>event.placeId&&!placeIds.has(event.placeId)).length;
+  const emptyDays=days.filter(day=>!['morning','afternoon','evening'].some(period=>(day[period]||[]).length)).length;
+  const unmappedPlaces=(trip.places||[]).filter(place=>!Number.isFinite(Number(place.lat))||!Number.isFinite(Number(place.lng))).length;
+  const warnings=[];
+  if(!trip.startDate) warnings.push('dates not finalized');
+  if(emptyDays) warnings.push(`${emptyDays} empty day(s)`);
+  if(brokenLinks) warnings.push(`${brokenLinks} broken map link(s)`);
+  if(unmappedPlaces) warnings.push(`${unmappedPlaces} unmapped place(s)`);
+  if(events.length&&linkedEvents/events.length<.5) warnings.push('less than 50% of events map-linked');
+  return {tripId:trip.id,tripName:trip.name,days:days.length,events:events.length,places:(trip.places||[]).length,linkedEvents,brokenLinks,emptyDays,unmappedPlaces,warnings};
+}
+
 function workbookDiagnostics(trips,workbookUrl) {
-  const eventCount=trips.reduce((sum,trip)=>sum+(trip.days||[]).reduce((daySum,day)=>daySum+
-    ['morning','afternoon','evening'].reduce((periodSum,period)=>periodSum+(day[period]||[]).length,0),0),0);
-  const placeCount=trips.reduce((sum,trip)=>sum+(trip.places||[]).length,0);
-  const linkedEventCount=trips.reduce((sum,trip)=>sum+(trip.days||[]).reduce((daySum,day)=>daySum+
-    ['morning','afternoon','evening'].reduce((periodSum,period)=>periodSum+(day[period]||[]).filter(event=>event.placeId).length,0),0),0);
-  return {loadedAt:new Date().toISOString(),tripCount:trips.length,eventCount,placeCount,linkedEventCount,workbookUrl};
+  const tripQualityRows=trips.map(tripQuality);
+  const totals=tripQualityRows.reduce((result,row)=>({
+    eventCount:result.eventCount+row.events,
+    placeCount:result.placeCount+row.places,
+    linkedEventCount:result.linkedEventCount+row.linkedEvents,
+    warningCount:result.warningCount+row.warnings.length
+  }),{eventCount:0,placeCount:0,linkedEventCount:0,warningCount:0});
+  return {loadedAt:new Date().toISOString(),tripCount:trips.length,...totals,tripQualityRows,workbookUrl};
 }
 
 function parseTripsCsv(text) {
@@ -196,7 +215,7 @@ async function loadTrips() {
 function diagnosticMessage(diagnostics) {
   if (!diagnostics) return '';
   const time=new Date(diagnostics.loadedAt).toLocaleString();
-  return `${diagnostics.tripCount} trip(s), ${diagnostics.eventCount} events, ${diagnostics.placeCount} mapped places, ${diagnostics.linkedEventCount} map-linked events. Loaded ${time}.`;
+  return `${diagnostics.tripCount} trip(s), ${diagnostics.eventCount} events, ${diagnostics.placeCount} mapped places, ${diagnostics.linkedEventCount} map-linked events, ${diagnostics.warningCount||0} quality warning(s). Loaded ${time}.`;
 }
 
 function installWorkbookSettings() {
@@ -215,7 +234,8 @@ function installWorkbookSettings() {
       <button class="secondary" id="reloadVoyaraWorkbook">Reload data</button>
       <button class="danger" id="clearVoyaraWorkbookUrl">Disconnect</button>
     </div>
-    <p id="voyaraWorkbookStatus" class="settings-help" role="status"></p>`;
+    <p id="voyaraWorkbookStatus" class="settings-help" role="status"></p>
+    <details id="voyaraWorkbookQuality" class="workbook-quality"><summary>Workbook health report</summary><div id="voyaraWorkbookQualityRows"></div></details>`;
   grid.prepend(card);
 
   const input=card.querySelector('#voyaraWorkbookUrl');
@@ -225,6 +245,10 @@ function installWorkbookSettings() {
   if (window.__VOYARA_WORKBOOK_ERROR__) showStatus(`Connection error: ${window.__VOYARA_WORKBOOK_ERROR__}`,'error');
   else if (input.value) showStatus(`Connected. ${diagnosticMessage(window.__VOYARA_WORKBOOK_DIAGNOSTICS__)}`,'success');
   else showStatus('No workbook connected. Voyara is showing its empty dashboard shell.');
+
+  const qualityRows=card.querySelector('#voyaraWorkbookQualityRows');
+  const quality=window.__VOYARA_WORKBOOK_DIAGNOSTICS__?.tripQualityRows||[];
+  qualityRows.innerHTML=quality.length?quality.map(row=>`<div class="quality-row"><strong>${row.tripName}</strong><span>${row.days} days · ${row.events} events · ${row.places} places · ${row.linkedEvents} linked</span><small>${row.warnings.length?row.warnings.join(' · '):'No major structural warnings'}</small></div>`).join(''):'<p class="settings-help">Connect and load a workbook to see trip-level diagnostics.</p>';
 
   card.querySelector('#saveVoyaraWorkbookUrl').onclick=()=>{
     const value=normalizeWorkbookUrl(input.value);
@@ -261,7 +285,11 @@ function installWorkbookStyles() {
     .settings-help{font-size:12px;color:var(--muted);line-height:1.45}
     .settings-inline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
     #voyaraWorkbookStatus[data-state="success"]{color:#14733b}
-    #voyaraWorkbookStatus[data-state="error"]{color:#b42318}`;
+    #voyaraWorkbookStatus[data-state="error"]{color:#b42318}
+    .workbook-quality{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+    .workbook-quality summary{cursor:pointer;font-weight:700}
+    .quality-row{display:grid;gap:3px;padding:9px 0;border-bottom:1px solid var(--line)}
+    .quality-row span,.quality-row small{color:var(--muted);font-size:12px}`;
   document.head.appendChild(style);
 }
 
