@@ -1,5 +1,13 @@
 const WORKBOOK_KEY = 'voyara.privateWorkbookUrl';
 
+function emptyTrip(message='Connect a private Voyara workbook in Settings to load your trips.') {
+  return {
+    id:'voyara-empty', name:'No private data', title:'No private data', dateLabel:'Workbook not connected',
+    startDate:'', endDate:'', status:'empty', summary:message,
+    days:[], places:[], transportation:[], reservations:[], tasks:[], weather:{summary:''}, sources:[]
+  };
+}
+
 function normalizeWorkbookUrl(value='') {
   const url = String(value || '').trim();
   const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
@@ -42,28 +50,37 @@ async function loadTrips() {
   }
 
   const workbookUrl = localStorage.getItem(WORKBOOK_KEY) || '';
-  if (!workbookUrl) return [];
+  if (!workbookUrl) return [emptyTrip()];
   const endpoint = csvUrl(workbookUrl);
-  if (!endpoint) return [];
+  if (!endpoint) return [emptyTrip('The configured workbook URL is invalid.')];
 
   try {
     const response = await fetch(endpoint, {cache:'no-store'});
     if (!response.ok) throw new Error(`Workbook request failed (${response.status})`);
     const rows=parseCsv(await response.text());
-    return rows.slice(1).map(row=>{
+    const trips=rows.slice(1).map(row=>{
       try { return JSON.parse(row[2] || ''); }
       catch { return null; }
     }).filter(Boolean);
+    return trips.length ? trips : [emptyTrip('The connected workbook contains no trips.')];
   } catch (error) {
     console.error('Voyara private workbook could not be loaded.', error);
     window.__VOYARA_WORKBOOK_ERROR__ = error.message;
-    return [];
+    return [emptyTrip('Voyara could not read the connected workbook. Check its sharing access and URL in Settings.')];
   }
 }
 
 function installWorkbookSettings() {
   const grid=document.querySelector('.settings-grid');
   if (!grid || document.querySelector('#voyaraWorkbookUrl')) return;
+  const style=document.createElement('style');
+  style.textContent=`
+    .settings-control svg{width:22px!important;height:22px!important;aspect-ratio:1/1;transform:none!important;overflow:visible}
+    .settings-control{display:grid!important;place-items:center!important}
+    #voyaraWorkbookUrl{width:100%;box-sizing:border-box;margin-top:6px;border:1px solid var(--line);border-radius:8px;padding:9px 10px}
+    .settings-help{font-size:12px;color:var(--muted);line-height:1.45}
+    .settings-inline-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}`;
+  document.head.appendChild(style);
   const card=document.createElement('section');
   card.className='panel settings-card';
   card.innerHTML=`<h2>Private data workbook</h2>
