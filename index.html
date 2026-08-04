@@ -9,7 +9,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Voyara</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="assets/styles.css?v=0.5.5">
+  <link rel="stylesheet" href="assets/styles.css?v=0.6.0">
 </head>
 <body>
 <div class="app-shell dashboard-mode" id="appShell">
@@ -114,10 +114,9 @@
       </div>
     </section>
 
-
     <section class="view page-view" id="allTripsView">
       <div class="page-header">
-        <div><span class="tile-kicker">Trip library</span><h1>All Trips</h1><p>Bundled trips and trips inferred from imported source files.</p></div>
+        <div><span class="tile-kicker">Trip library</span><h1>All Trips</h1><p>Trips loaded from the connected private workbook and trips inferred from local workspace files.</p></div>
         <button class="secondary" data-open-page="dashboard">Back to Dashboard</button>
       </div>
       <div id="allTripsGrid" class="all-trips-grid"></div>
@@ -160,7 +159,7 @@
 
     <section class="view page-view" id="settingsView">
       <div class="page-header">
-        <div><span class="tile-kicker">Configuration</span><h1>Settings</h1><p>Version, extraction, workspace, map, and dashboard preferences.</p></div>
+        <div><span class="tile-kicker">Configuration</span><h1>Settings</h1><p>Private workbook, version, extraction, workspace, map, and dashboard preferences.</p></div>
         <button class="secondary" data-open-page="dashboard">Back to Dashboard</button>
       </div>
       <div class="settings-grid">
@@ -204,6 +203,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script type="module" src="src/app.js?v=0.5.5"></script>
+<script type="module" src="src/app.js?v=0.6.0"></script>
 </body>
 </html>
