@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.1 — 2026-08-04
+
+- Rebuilt the private Copenhagen–Stockholm–Scotland trip from the full source workbook.
+- Added 18 populated travel days and 100 structured itinerary events.
+- Added mapped hotels, restaurants, attractions, transit points, and destination hubs across Denmark, Sweden, and Scotland.
+- Added stable place IDs and alias-based matching that links itinerary events to map records without duplicating private data in GitHub.
+- Added route generation from the ordered map-linked itinerary events.
+- Normalized workbook weather objects and missing arrays before dashboard rendering.
+- Added workbook diagnostics for trip, event, place, and map-linked event counts plus the last load time.
+- Cleared stale active-trip selection when connecting or disconnecting a workbook.
+- Sorted workbook trips so the nearest upcoming trip becomes the default when no valid selection is stored.
+- Advanced the workbook schema to version 4.
+- Synchronized application, package, README, changelog, and asset-cache references to 0.6.1.
+
 ## 0.6.0 — 2026-08-03
 
 - Removed bundled personal itinerary records from the public application data module.
