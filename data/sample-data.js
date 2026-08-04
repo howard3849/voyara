@@ -7,6 +7,7 @@ export const sampleTrips = [
     status: 'past',
     travelers: 3,
     summary: 'Osaka and Kyoto trip assembled from planning notes, transportation research, attractions, restaurants, and emergency references.',
+    destination:'Osaka · Kyoto · Nara', currency:'JPY', timeDifference:'+16 hours', weather:'75–88°F', budget:'$6,000', readiness:82, passport:'Review before travel',
     alerts: [
       { level: 'warning', title: 'Kyoto → KIX transfer still needs a final reservation' },
       { level: 'info', title: 'Each traveler must complete Visit Japan Web separately' }
@@ -23,7 +24,7 @@ export const sampleTrips = [
       { date:'2025-09-25', city:'Kyoto → KIX', morning:[{id:'jp-transfer-kix',title:'Private transfer to KIX',category:'Transit',placeId:'kix'}], afternoon:[{id:'jp-flight-home',title:'Return flight',category:'Flight',placeId:'kix'}], evening:[] }
     ],
     places: [
-      {id:'sfo',name:'San Francisco International Airport',category:'Airport',lat:37.6213,lng:-122.3790,details:'Departure airport'},
+      {id:'sfo',name:'San Francisco International Airport',category:'Origin',lat:37.6213,lng:-122.3790,details:'Departure airport',excludeFromBounds:true},
       {id:'kix',name:'Kansai International Airport',category:'Airport',lat:34.4347,lng:135.2440,details:'Arrival and return airport'},
       {id:'candeo',name:'Candeo Osaka Hotel The Tower',category:'Hotel',lat:34.6937,lng:135.4960,details:'Osaka hotel'},
       {id:'expo',name:'Expo 2025 Osaka',category:'Attraction',lat:34.6519,lng:135.3866,details:'Noon entry'},
@@ -51,6 +52,7 @@ export const sampleTrips = [
     status:'past',
     travelers:null,
     summary:'Ten-day route from London through Cambridge, York, Edinburgh, Glasgow, Liverpool, Bristol, Bath, and Stonehenge.',
+    destination:'England · Scotland · Wales', currency:'GBP', timeDifference:'+8 hours', weather:'Seasonal notes only', budget:'$1,390/person benchmark', readiness:58, passport:'Not found',
     alerts:[{level:'info',title:'Tour-company itinerary used as a planning reference'}],
     days:[
       {date:'2009-07-03',city:'Travel',morning:[],afternoon:[],evening:[{id:'uk-flight',title:'Overnight transatlantic flight',category:'Flight'}]},

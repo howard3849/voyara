@@ -3,119 +3,186 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#f4f6fa">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
   <title>Voyara</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="assets/styles.css?v=0.3.0">
+  <link rel="stylesheet" href="assets/styles.css?v=0.5.1">
 </head>
 <body>
-<div class="app-shell">
+<div class="app-shell dashboard-mode" id="appShell">
   <header class="topbar">
     <div class="brand-group">
-      <button class="icon-button mobile-menu" id="mobileMenu" aria-label="Open navigation">☰</button>
-      <a class="brand" href="#dashboard" aria-label="Voyara dashboard"><span class="brand-mark">V</span><span>Voyara</span></a>
-      <button class="trip-selector" id="tripSelector" aria-haspopup="dialog"><span id="currentTripName">Japan 2025</span><span>⌄</span></button>
+      <button class="icon-button" id="navToggle" aria-label="Toggle navigation">☰</button>
+      <a class="brand" href="#dashboard"><span class="brand-mark">V</span><span>Voyara</span></a>
+      <button class="trip-selector" id="tripSelector"><span id="currentTripName">Trip</span><span>⌄</span></button>
     </div>
     <div class="top-actions">
-      <span class="version-pill" id="versionPill">v0.3.0</span>
-      <button class="icon-button" id="refreshButton" title="Refresh dashboard" aria-label="Refresh dashboard">↻</button>
-      <button class="icon-button" id="settingsButton" title="Settings" aria-label="Open settings">⚙</button>
+      <button class="secondary compact" id="editCanvasButton">Arrange tiles</button>
+      <span class="version-pill" id="versionPill">v0.5.1</span>
+      <button class="icon-button" id="refreshButton" title="Rebuild dashboard">↻</button>
+      <button class="icon-button" id="settingsButton" title="Settings">⚙</button>
     </div>
   </header>
 
   <aside class="sidebar" id="sidebar">
-    <nav aria-label="Primary">
-      <button data-view="dashboard" class="active">Overview</button>
-      <button data-view="sources">Sources</button>
-      <button data-view="settings">Settings</button>
-    </nav>
-    <div class="sidebar-note">
-      <strong>Read-only by design</strong>
-      <span>Edit the original source, then refresh Voyara.</span>
-    </div>
+    <nav id="primaryNav"></nav>
+    <div class="sidebar-note"><strong>Presentation only</strong><span>Edit original sources, then rebuild.</span></div>
   </aside>
 
   <main id="mainContent">
-    <section class="view active" id="dashboardView">
-      <div class="trip-heading">
-        <div>
-          <p class="eyebrow">Whole-trip overview</p>
-          <h1 id="tripTitle">Japan 2025</h1>
-          <p class="trip-meta" id="tripMeta"></p>
-        </div>
-        <div class="trip-summary" id="tripSummary"></div>
-      </div>
+    <section class="view active dashboard-view" id="dashboardView">
+      <div class="dashboard-status" id="dashboardStatus" aria-live="polite"></div>
+      <div class="dashboard-canvas" id="dashboardCanvas">
 
-      <div class="dashboard-grid">
-        <section class="map-panel panel">
-          <div class="panel-heading">
-            <div><p class="eyebrow">Interactive trip map</p><h2>All places and route</h2></div>
-            <button class="text-button" id="fitMapButton">Fit trip</button>
-          </div>
-          <div id="map" aria-label="Interactive map of trip places"></div>
-          <div class="map-legend" id="mapLegend"></div>
-        </section>
+        <article class="tile tile-map" data-tile="map" data-w="6" data-h="3">
+          <div class="tile-drag" title="Drag tile">⋮⋮</div>
+          <header>
+            <div><span class="tile-kicker">Destination region</span><h2>Interactive Map</h2></div>
+            <div class="tile-actions">
+              <button data-map-filter="all" class="active">All</button>
+              <button data-map-filter="Hotel">Hotels</button>
+              <button data-map-filter="Food">Food</button>
+              <button data-map-filter="Attraction">Attractions</button>
+              <button data-map-filter="Medical">Health</button>
+              <button id="fitMapButton">Fit</button>
+            </div>
+          </header>
+          <div id="map"></div>
+          <button class="tile-resize" title="Resize tile">↔</button>
+        </article>
 
-        <section class="support-column" aria-label="Trip supporting summaries">
-          <article class="summary-tile"><span>Dates</span><strong id="tileDates"></strong></article>
-          <article class="summary-tile"><span>Places</span><strong id="tilePlaces"></strong></article>
-          <article class="summary-tile"><span>Events</span><strong id="tileEvents"></strong></article>
-          <article class="summary-tile warning-tile"><span>Alerts</span><strong id="tileAlerts"></strong><small id="alertPreview"></small></article>
-          <article class="summary-tile"><span>Sources</span><strong id="tileSources"></strong></article>
-        </section>
+        <article class="tile tile-itinerary" data-tile="itinerary" data-w="6" data-h="3">
+          <div class="tile-drag" title="Drag tile">⋮⋮</div>
+          <header>
+            <div><span class="tile-kicker">Whole trip</span><h2>Daily Itinerary</h2></div>
+            <button class="tile-expand" data-open-page="itinerary">Open</button>
+          </header>
+          <div class="day-columns" id="dayColumns"></div>
+          <button class="tile-resize" title="Resize tile">↔</button>
+        </article>
 
-        <section class="overview-panel panel">
-          <div class="panel-heading">
-            <div><p class="eyebrow">Every day at a glance</p><h2>Morning · Afternoon · Evening</h2></div>
-            <div class="overview-actions"><button class="text-button" id="previousDay">←</button><button class="text-button" id="nextDay">→</button></div>
-          </div>
-          <div class="overview-table-wrap">
-            <table class="overview-table">
-              <thead><tr><th>Date / city</th><th>Morning</th><th>Afternoon</th><th>Evening</th></tr></thead>
-              <tbody id="overviewBody"></tbody>
-            </table>
-          </div>
-        </section>
+        <article class="tile tile-snapshot" data-tile="snapshot" data-w="3" data-h="2">
+          <div class="tile-drag">⋮⋮</div><header><h2>Trip Snapshot</h2></header><dl id="snapshotList"></dl><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile tile-readiness" data-tile="readiness" data-w="2" data-h="2">
+          <div class="tile-drag">⋮⋮</div><header><h2>Readiness</h2></header><div class="readiness-ring" id="readinessRing"><span id="readinessValue">0%</span></div><div class="readiness-lines" id="readinessLines"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="important-dates" data-w="3" data-h="2">
+          <div class="tile-drag">⋮⋮</div><header><h2>Important Dates</h2><button class="tile-expand" data-open-page="important-dates">Open</button></header><div class="compact-list" id="attentionList"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="reservations" data-w="4" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Reservations</h2><button class="tile-expand" data-open-page="reservations">Open</button></header><div class="compact-list" id="reservationList"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="transportation" data-w="4" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Transportation</h2><button class="tile-expand" data-open-page="transportation">Open</button></header><div class="compact-list" id="transportList"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="economics" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Trip Economics</h2><button class="tile-expand" data-open-page="economics">Open</button></header><div class="metric-pair" id="economicsSummary"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="weather" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Weather</h2><button class="tile-expand" data-open-page="weather">Open</button></header><div class="large-value" id="weatherValue"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="food" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Food</h2><button class="tile-expand" data-open-page="food">Open</button></header><div class="compact-list" id="foodList"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="attractions" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Attractions</h2><button class="tile-expand" data-open-page="attractions">Open</button></header><div class="compact-list" id="attractionList"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="health" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Health</h2><button class="tile-expand" data-open-page="health">Open</button></header><div class="compact-list" id="healthList"></div><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="research" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Research</h2><button class="tile-expand" data-open-page="research">Open</button></header><p id="researchSummary"></p><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="decisions" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Decisions</h2><button class="tile-expand" data-open-page="decisions">Open</button></header><p id="decisionSummary"></p><button class="tile-resize">↔</button>
+        </article>
+        <article class="tile" data-tile="sources" data-w="2" data-h="1">
+          <div class="tile-drag">⋮⋮</div><header><h2>Workspace</h2><button class="tile-expand" data-open-page="sources">Open</button></header><p id="sourceSummary"></p><button class="tile-resize">↔</button>
+        </article>
       </div>
     </section>
 
-    <section class="view" id="sourcesView">
-      <div class="page-heading"><div><p class="eyebrow">Reference library</p><h1>Sources</h1><p>Voyara copies local imports into its browser-private project library. Original sources remain authoritative.</p></div></div>
-      <div class="source-toolbar panel">
-        <label class="drop-zone" id="dropZone" for="fileInput"><strong>Drop files anywhere here</strong><span>or choose XLSX, CSV, JSON, TXT, Markdown, PDF, or images</span><input id="fileInput" type="file" multiple hidden></label>
-        <div class="url-add"><label for="sourceUrl">Add open source URL</label><div><input id="sourceUrl" type="url" placeholder="https://docs.google.com/..."><button id="addUrlButton">Add source</button></div></div>
+    <section class="view page-view" id="pageView">
+      <div class="page-header">
+        <div><span class="tile-kicker">Voyara bucket</span><h1 id="pageTitle"></h1><p id="pageDescription"></p></div>
+        <button class="secondary" data-open-page="dashboard">Back to Dashboard</button>
       </div>
-      <div class="source-status-row"><span id="sourceCountText">0 project sources</span><button class="text-button" id="reprocessButton">Reprocess copied files</button></div>
+      <div class="bucket-layout">
+        <section class="panel structured-panel" id="structuredPanel"></section>
+        <aside class="panel raw-bucket"><h2>Recovered source fragments</h2><pre id="rawBucket"></pre></aside>
+      </div>
+    </section>
+
+    <section class="view page-view" id="sourcesView">
+      <div class="page-header">
+        <div><span class="tile-kicker">Workspace</span><h1>Sources</h1><p>Add freeform source material once. Voyara extracts it into shared travel buckets.</p></div>
+        <button class="secondary" data-open-page="dashboard">Back to Dashboard</button>
+      </div>
+      <div class="panel source-toolbar">
+        <label class="drop-zone" for="fileInput">
+          <strong>Drop files or choose files</strong>
+          <span>XLSX, CSV, JSON, TXT, Markdown</span>
+          <input id="fileInput" type="file" multiple hidden>
+        </label>
+        <div class="url-add">
+          <label for="sourceUrl">Add open-link source</label>
+          <div><input id="sourceUrl" type="url" placeholder="https://docs.google.com/..."><button id="addUrlButton">Add link</button></div>
+          <small>Open-link sources are indexed as references. Browser cross-origin rules may prevent automatic reading.</small>
+        </div>
+      </div>
+      <div class="workspace-actions">
+        <button id="rebuildSourcesButton">Rebuild extracted buckets</button>
+        <button class="secondary" id="clearSourcesButton">Clear imported sources</button>
+      </div>
       <div id="sourceCards" class="source-cards"></div>
     </section>
 
-    <section class="view" id="settingsView">
-      <div class="page-heading"><div><p class="eyebrow">Configuration and diagnostics</p><h1>Settings</h1><p>Inspect the running version, source workbook, map behavior, cache, and device preferences.</p></div></div>
+    <section class="view page-view" id="settingsView">
+      <div class="page-header">
+        <div><span class="tile-kicker">Configuration</span><h1>Settings</h1><p>Version, extraction, workspace, map, and dashboard preferences.</p></div>
+        <button class="secondary" data-open-page="dashboard">Back to Dashboard</button>
+      </div>
       <div class="settings-grid">
-        <section class="settings-card panel"><h2>Application</h2><dl><div><dt>Product</dt><dd>Voyara</dd></div><div><dt>App version</dt><dd id="settingsVersion"></dd></div><div><dt>Build date</dt><dd id="settingsBuild"></dd></div><div><dt>Workbook schema</dt><dd id="settingsWorkbookSchema"></dd></div><div><dt>Cache schema</dt><dd id="settingsCacheSchema"></dd></div></dl></section>
-        <section class="settings-card panel"><h2>Workbook</h2><label>Published workbook or XLSX URL<input id="workbookUrl" type="url" placeholder="https://docs.google.com/spreadsheets/... or .xlsx URL"></label><div class="button-row"><button id="saveWorkbookUrl">Save URL</button><button class="secondary" id="loadWorkbookUrl">Load workbook</button></div><p class="helper" id="workbookStatus">No workbook loaded.</p></section>
-        <section class="settings-card panel"><h2>Dashboard</h2><label>Visible lines per time block<select id="visibleLines"><option value="2">2 lines</option><option value="3">3 lines</option><option value="4">4 lines</option><option value="5">5 lines</option></select></label><label class="check-row"><input type="checkbox" id="fitBoundsSetting"> Fit map to trip when switching trips</label><label class="check-row"><input type="checkbox" id="hideScrollbarSetting"> Hide scrollbars inside rounded panels</label></section>
-        <section class="settings-card panel"><h2>Source import</h2><dl><div><dt>Default mode</dt><dd>Copy into project</dd></div><div><dt>Local project library</dt><dd>IndexedDB</dd></div><div><dt>Authoritative editing</dt><dd>Original source only</dd></div></dl><button class="danger" id="clearLibraryButton">Clear copied source library</button></section>
-        <section class="settings-card panel"><h2>Version compatibility</h2><p id="compatibilityText">Voyara will compare the workbook schema with this app before loading.</p><a href="CHANGELOG.md" target="_blank">Open release notes</a></section>
+        <section class="panel settings-card"><h2>Application</h2><dl>
+          <div><dt>Product</dt><dd>Voyara</dd></div>
+          <div><dt>Version</dt><dd id="settingsVersion"></dd></div>
+          <div><dt>Build</dt><dd id="settingsBuild"></dd></div>
+          <div><dt>Workbook schema</dt><dd id="settingsWorkbookSchema"></dd></div>
+          <div><dt>Extraction schema</dt><dd id="settingsExtractionSchema"></dd></div>
+        </dl></section>
+        <section class="panel settings-card"><h2>Dashboard</h2>
+          <label>Visible itinerary lines<select id="visibleLines"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+          <label class="check-row"><input type="checkbox" id="fitBoundsSetting" checked> Fit destination region on trip change</label>
+          <label class="check-row"><input type="checkbox" id="compactDashboardSetting" checked> Keep desktop dashboard within one viewport</label>
+          <button class="secondary" id="resetLayoutButton">Reset tile layout</button>
+        </section>
+        <section class="panel settings-card"><h2>Workspace</h2>
+          <p>Imported source text and extraction metadata stay in this browser. Original files remain authoritative.</p>
+          <button class="danger" id="clearLibraryButton">Clear local workspace</button>
+        </section>
       </div>
     </section>
   </main>
 </div>
 
 <div class="modal-backdrop" id="tripModal" aria-hidden="true">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tripModalTitle">
-    <div class="modal-heading"><h2 id="tripModalTitle">Choose a trip</h2><button class="icon-button" id="closeTripModal" aria-label="Close">×</button></div>
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-heading"><h2>Choose a trip</h2><button class="icon-button" id="closeTripModal">×</button></div>
     <div id="tripOptions" class="trip-options"></div>
   </div>
 </div>
 
 <aside class="detail-pane" id="detailPane" aria-hidden="true">
-  <div class="detail-heading"><div><p class="eyebrow" id="detailEyebrow">Trip detail</p><h2 id="detailTitle"></h2></div><button class="icon-button" id="closeDetail" aria-label="Close detail">×</button></div>
+  <div class="detail-heading"><div><span class="tile-kicker" id="detailEyebrow">Trip detail</span><h2 id="detailTitle"></h2></div><button class="icon-button" id="closeDetail">×</button></div>
   <div id="detailBody"></div>
 </aside>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script type="module" src="src/app.js?v=0.3.0"></script>
+<script type="module" src="src/app.js?v=0.5.1"></script>
 </body>
 </html>

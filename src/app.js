@@ -1,448 +1,410 @@
-import { APP_NAME, APP_VERSION, WORKBOOK_SCHEMA_VERSION, CACHE_SCHEMA_VERSION, BUILD_DATE } from './version.js';
 import { sampleTrips } from '../data/sample-data.js';
+import { APP_VERSION, BUILD_DATE, WORKBOOK_SCHEMA_VERSION, EXTRACTION_SCHEMA_VERSION } from './version.js';
 
-const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)];
-const SETTINGS_KEY = 'voyara.settings.v1';
-const ACTIVE_TRIP_KEY = 'voyara.activeTrip';
-const DB_NAME = 'voyara-project-library';
-const DB_VERSION = 1;
-
-const defaultSettings = {
-  workbookUrl: '',
-  visibleLines: 3,
-  fitBounds: true,
-  hideScrollbars: true
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const KEYS = {
+  active:'voyara.activeTrip',
+  settings:'voyara.settings',
+  sources:'voyara.sources.v1',
+  extracted:'voyara.extracted.v1',
+  tileOrder:'voyara.tileOrder.v1',
+  tileSizes:'voyara.tileSizes.v1'
 };
 
-let settings = { ...defaultSettings, ...safeJson(localStorage.getItem(SETTINGS_KEY)) };
+const pageMeta = {
+  itinerary:['Daily Itinerary','Every date appears as a vertical column with Morning, Afternoon, and Evening stacked inside it.'],
+  reservations:['Reservations','Flights, hotels, trains, museums, restaurants, rental cars, shows, tickets, confirmation, payment, and status.'],
+  transportation:['Transportation','Every travel leg, including mode, duration, cost, ticket, reservation, and Google Maps route.'],
+  'important-dates':['Important Dates','Booking windows, cancellation deadlines, ticket releases, check-in, passports, visas, and other deadlines.'],
+  economics:['Trip Economics','Budget, costs, cash, points, miles, benchmarks, and savings.'],
+  weather:['Weather & Contingency','Forecasts, seasonal notes, rain backup, packing implications, and weather-dependent plans.'],
+  food:['Food & Restaurants','Meal plans, restaurants, cuisines, reservations, and candidate dining options.'],
+  attractions:['Attractions & Activities','Scheduled, candidate, optional, and ticketed activities.'],
+  health:['Health & Emergency','Emergency numbers, hospitals, clinics, dentists, pharmacies, insurance, accessibility, and mobility.'],
+  research:['Research Library','Collected possibilities, alternatives, local notes, scenic routes, and background research.'],
+  decisions:['Decision Tracker','Candidate, chosen, rejected, conflicting, and unresolved options.'],
+  sources:['Workspace','Registered source files and open-link references.']
+};
+
+const navItems = [
+  ['dashboard','Dashboard'],['itinerary','Itinerary'],['reservations','Reservations'],
+  ['transportation','Transportation'],['important-dates','Important Dates'],
+  ['economics','Trip Economics'],['weather','Weather'],['food','Food'],
+  ['attractions','Attractions'],['health','Health'],['research','Research'],
+  ['decisions','Decisions'],['sources','Workspace'],['settings','Settings']
+];
+
+const settings = {
+  visibleLines:3, fitBounds:true, compactDashboard:true,
+  ...(JSON.parse(localStorage.getItem(KEYS.settings)||'{}'))
+};
+
 let trips = structuredClone(sampleTrips);
-let activeTrip = trips.find(t => t.id === localStorage.getItem(ACTIVE_TRIP_KEY)) || trips[0];
-let selectedDate = sessionStorage.getItem('voyara.selectedDate') || activeTrip.days[0]?.date;
-let selectedEventId = null;
-let map;
-let markerLayer;
-let routeLayer;
-let markersByPlace = new Map();
-let dbPromise;
+let activeTrip = trips.find(t=>t.id===localStorage.getItem(KEYS.active)) || trips[0];
+let map, markerLayer, routeLayer, currentFilter='all', editCanvas=false;
 
-function safeJson(value) {
-  try { return value ? JSON.parse(value) : {}; } catch { return {}; }
+const bucketRules = [
+  ['reservations',/\b(confirm|confirmed|confirmation|booked|booking|reservation|reserve|ticket|check[- ]?in|hotel|flight|train|museum|show|tour|rental car)\b/i],
+  ['transportation',/\b(flight|airport|train|rail|metro|subway|taxi|uber|lyft|drive|driving|bus|ferry|transfer|transport|station|route|duration)\b/i],
+  ['important-dates',/\b(deadline|before|by \w+day|last day|opens?|expires?|expiration|cancel|cancellation|check[- ]?in|must book|need reservation|due)\b/i],
+  ['economics',/(\$|¥|€|£|\bUSD\b|\bJPY\b|\bGBP\b|\bEUR\b|\bcost\b|\bprice\b|\bbudget\b|\bmiles?\b|\bpoints?\b|\bcash\b|\bsavings?\b)/i],
+  ['weather',/\b(weather|forecast|rain|temperature|highs?|lows?|heat|cold|seasonal|umbrella|backup)\b/i],
+  ['food',/\b(restaurant|food|breakfast|lunch|dinner|ramen|cuisine|meal|cafe|coffee|market|food hall)\b/i],
+  ['attractions',/\b(attraction|museum|expo|castle|temple|cruise|tour|show|theater|game|park|sightseeing|activity|activities|visit)\b/i],
+  ['health',/\b(hospital|medical|clinic|dentist|pharmacy|emergency|ambulance|insurance|mobility|wheelchair|scooter|medicine|medication)\b/i],
+  ['decisions',/\b(candidate|option|possible|consider|maybe|undecided|choose|chosen|selected|rejected|versus|vs\.?|compare|needs review)\b/i],
+  ['research',/\b(research|notes?|reference|idea|highlights?|scenic|etiquette|communications?|money|local knowledge|alternative)\b/i]
+];
+
+function esc(v=''){return String(v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function fmt(date,opts={month:'short',day:'numeric'}){try{return new Intl.DateTimeFormat('en-US',opts).format(new Date(`${date}T12:00:00`))}catch{return date}}
+function dateRange(t){return `${fmt(t.startDate,{month:'short',day:'numeric',year:'numeric'})} – ${fmt(t.endDate,{month:'short',day:'numeric',year:'numeric'})}`}
+function googlePlace(p){return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.lat!=null?`${p.lat},${p.lng}`:`${p.name} ${p.city||''}`)}`}
+function googleRoute(a,b){return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(a)}&destination=${encodeURIComponent(b)}`}
+function status(msg){const el=$('#dashboardStatus');el.textContent=msg;el.classList.add('show');clearTimeout(status.t);status.t=setTimeout(()=>el.classList.remove('show'),2200)}
+
+function flattenedEvents(trip=activeTrip){
+  return (trip.days||[]).flatMap(d=>['morning','afternoon','evening'].flatMap(period=>(d[period]||[]).map(e=>({...e,date:d.date,city:d.city,period,sourceType:'structured'}))));
 }
-
-function formatDate(dateString, options = { month: 'short', day: 'numeric' }) {
-  if (!dateString) return 'Unknown';
-  const date = new Date(`${dateString}T12:00:00`);
-  return new Intl.DateTimeFormat('en-US', options).format(date);
+function extractedItems(){
+  return JSON.parse(localStorage.getItem(KEYS.extracted)||'[]').filter(x=>!x.tripId || x.tripId===activeTrip.id);
 }
-
-function dateRange(trip) {
-  return `${formatDate(trip.startDate)} – ${formatDate(trip.endDate, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+function allItems(){
+  return [...flattenedEvents(),...extractedItems()];
 }
-
-function allEvents(trip) {
-  return trip.days.flatMap(day => ['morning', 'afternoon', 'evening'].flatMap(period => day[period].map(event => ({ ...event, date: day.date, city: day.city, period }))));
+function bucketItems(bucket){
+  const rule=bucketRules.find(([k])=>k===bucket)?.[1];
+  return allItems().filter(x=>(x.buckets||[]).includes(bucket) || (rule && rule.test(`${x.title||''} ${x.text||''} ${x.category||''}`)));
 }
+function sourceLibrary(){return JSON.parse(localStorage.getItem(KEYS.sources)||'[]')}
 
-function openDb() {
-  if (dbPromise) return dbPromise;
-  dbPromise = new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
-    request.onupgradeneeded = () => {
-      const db = request.result;
-      if (!db.objectStoreNames.contains('sources')) db.createObjectStore('sources', { keyPath: 'id' });
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  return dbPromise;
-}
+function init(){
+  $('#versionPill').textContent=`v${APP_VERSION}`;
+  $('#settingsVersion').textContent=APP_VERSION;
+  $('#settingsBuild').textContent=BUILD_DATE;
+  $('#settingsWorkbookSchema').textContent=WORKBOOK_SCHEMA_VERSION;
+  $('#settingsExtractionSchema').textContent=EXTRACTION_SCHEMA_VERSION;
+  $('#visibleLines').value=settings.visibleLines;
+  $('#fitBoundsSetting').checked=settings.fitBounds;
+  $('#compactDashboardSetting').checked=settings.compactDashboard;
 
-async function dbPut(record) {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('sources', 'readwrite');
-    tx.objectStore('sources').put(record);
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-async function dbAll() {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const request = db.transaction('sources', 'readonly').objectStore('sources').getAll();
-    request.onsuccess = () => resolve(request.result || []);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function dbClear() {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('sources', 'readwrite');
-    tx.objectStore('sources').clear();
-    tx.oncomplete = resolve;
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
-function initMap() {
-  map = L.map('map', { zoomControl: true, preferCanvas: true });
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
-  markerLayer = L.layerGroup().addTo(map);
-  routeLayer = L.layerGroup().addTo(map);
-}
-
-function pinIcon(category) {
-  const colors = {
-    Airport: '#315fd6', Hotel: '#7656c9', Food: '#b5682e', Transit: '#27856b',
-    Attraction: '#c34659', Medical: '#a93636', City: '#315fd6', Area: '#4f708e'
-  };
-  const color = colors[category] || '#315fd6';
-  return L.divIcon({ className: '', html: `<div class="marker-pin" style="background:${color}"><span>${category}</span></div>`, iconSize: [22, 22], iconAnchor: [11, 20] });
-}
-
-function renderMap() {
-  markerLayer.clearLayers();
-  routeLayer.clearLayers();
-  markersByPlace.clear();
-  const placeMap = new Map(activeTrip.places.map(place => [place.id, place]));
-  const usedPlaceIds = [];
-  allEvents(activeTrip).forEach(event => {
-    if (event.placeId && !usedPlaceIds.includes(event.placeId)) usedPlaceIds.push(event.placeId);
-  });
-  activeTrip.places.forEach(place => {
-    const marker = L.marker([place.lat, place.lng], { icon: pinIcon(place.category), title: place.name }).addTo(markerLayer);
-    marker.bindTooltip(place.name, { direction: 'top', offset: [0, -14] });
-    marker.on('click', () => {
-      selectPlace(place.id);
-      showPlaceDetail(place);
-    });
-    markersByPlace.set(place.id, marker);
-  });
-  const routePoints = usedPlaceIds.map(id => placeMap.get(id)).filter(Boolean).map(p => [p.lat, p.lng]);
-  if (routePoints.length > 1) L.polyline(routePoints, { color: '#315fd6', weight: 3, opacity: .65, dashArray: '8 7' }).addTo(routeLayer);
-  if (settings.fitBounds) fitMap();
-  renderLegend();
-}
-
-function fitMap() {
-  if (!activeTrip.places.length) return;
-  const bounds = L.latLngBounds(activeTrip.places.map(place => [place.lat, place.lng]));
-  map.fitBounds(bounds.pad(.12), { maxZoom: 13 });
-}
-
-function renderLegend() {
-  const categories = [...new Set(activeTrip.places.map(p => p.category))];
-  $('#mapLegend').innerHTML = categories.map(category => `<span class="legend-chip"><i class="legend-dot"></i>${escapeHtml(category)}</span>`).join('');
-}
-
-function renderDashboard() {
-  $('#currentTripName').textContent = activeTrip.name;
-  $('#tripTitle').textContent = activeTrip.name;
-  $('#tripMeta').textContent = `${dateRange(activeTrip)} · ${activeTrip.days.length} days${activeTrip.travelers ? ` · ${activeTrip.travelers} travelers` : ''}`;
-  $('#tripSummary').textContent = activeTrip.summary;
-  $('#tileDates').textContent = activeTrip.days.length;
-  $('#tilePlaces').textContent = activeTrip.places.length;
-  $('#tileEvents').textContent = allEvents(activeTrip).length;
-  $('#tileAlerts').textContent = activeTrip.alerts.length;
-  $('#alertPreview').textContent = activeTrip.alerts[0]?.title || 'No alerts';
-  $('#tileSources').textContent = activeTrip.sources.length;
-  document.documentElement.style.setProperty('--visible-lines', settings.visibleLines);
-  renderOverview();
-  renderTripOptions();
-  if (map) setTimeout(() => { map.invalidateSize(); renderMap(); }, 0);
-}
-
-function renderOverview() {
-  $('#overviewBody').innerHTML = activeTrip.days.map(day => {
-    const selected = day.date === selectedDate ? ' selected' : '';
-    return `<tr class="overview-row${selected}" data-date="${day.date}">
-      <td class="date-cell"><button data-date-button="${day.date}"><strong>${escapeHtml(formatDate(day.date, { weekday: 'short', month: 'short', day: 'numeric' }))}</strong><span>${escapeHtml(day.city)}</span></button></td>
-      ${['morning','afternoon','evening'].map(period => `<td><div class="event-block">${renderEventLines(day, period)}</div></td>`).join('')}
-    </tr>`;
-  }).join('');
-  $$('[data-date-button]').forEach(button => button.addEventListener('click', () => selectDate(button.dataset.dateButton)));
-  $$('.event-line').forEach(button => button.addEventListener('click', () => selectEvent(button.dataset.eventId)));
-}
-
-function renderEventLines(day, period) {
-  if (!day[period].length) return '<div class="event-line"><span class="event-title" style="color:var(--muted)">—</span></div>';
-  return day[period].map(event => `<button class="event-line${selectedEventId === event.id ? ' selected' : ''}" data-event-id="${event.id}" title="${escapeHtml(event.title)}"><span class="event-title">${escapeHtml(event.title)}</span><span class="category-chip" data-category="${escapeHtml(event.category)}">${escapeHtml(event.category)}</span></button>`).join('');
-}
-
-function selectDate(date) {
-  selectedDate = date;
-  selectedEventId = null;
-  sessionStorage.setItem('voyara.selectedDate', date);
-  renderOverview();
-  const day = activeTrip.days.find(d => d.date === date);
-  const ids = ['morning','afternoon','evening'].flatMap(period => day[period].map(event => event.placeId)).filter(Boolean);
-  const places = activeTrip.places.filter(place => ids.includes(place.id));
-  if (places.length) map.fitBounds(L.latLngBounds(places.map(p => [p.lat,p.lng])).pad(.25), { maxZoom: 14 });
-  showDayDetail(day);
-}
-
-function selectEvent(eventId) {
-  const event = allEvents(activeTrip).find(item => item.id === eventId);
-  if (!event) return;
-  selectedEventId = eventId;
-  selectedDate = event.date;
-  sessionStorage.setItem('voyara.selectedDate', event.date);
-  renderOverview();
-  if (event.placeId) {
-    const place = activeTrip.places.find(p => p.id === event.placeId);
-    if (place) {
-      map.setView([place.lat, place.lng], Math.max(map.getZoom(), 14));
-      markersByPlace.get(place.id)?.openTooltip();
-    }
-  }
-  showEventDetail(event);
-}
-
-function selectPlace(placeId) {
-  const event = allEvents(activeTrip).find(item => item.placeId === placeId);
-  if (event) {
-    selectedDate = event.date;
-    selectedEventId = event.id;
-    renderOverview();
-    document.querySelector(`[data-event-id="${CSS.escape(event.id)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
-}
-
-function showDayDetail(day) {
-  const events = ['morning','afternoon','evening'].flatMap(period => day[period].map(event => ({...event,period})));
-  openDetail('Day overview', `${formatDate(day.date, { weekday:'long', month:'long', day:'numeric', year:'numeric' })} · ${day.city}`, `<div class="detail-section"><h3>${events.length} events</h3>${events.map(event => `<p><strong>${capitalize(event.period)}</strong> — ${escapeHtml(event.title)} <span class="category-chip" data-category="${escapeHtml(event.category)}">${escapeHtml(event.category)}</span></p>`).join('') || '<p>No events.</p>'}</div>`);
-}
-
-function showEventDetail(event) {
-  const place = activeTrip.places.find(p => p.id === event.placeId);
-  const source = activeTrip.sources[0];
-  openDetail(`${capitalize(event.period)} · ${formatDate(event.date)}`, event.title, `<div class="detail-section"><h3>Status</h3><p>${escapeHtml(event.category)}</p></div>${place ? `<div class="detail-section"><h3>Place</h3><p>${escapeHtml(place.name)}<br>${escapeHtml(place.details || '')}</p><div class="detail-actions"><a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=16/${place.lat}/${place.lng}">Open map</a></div></div>` : ''}${source ? `<div class="detail-section"><h3>Original source</h3><p>${escapeHtml(source.title)}</p><div class="detail-actions"><a target="_blank" rel="noreferrer" href="${source.url}">Open source</a></div></div>` : ''}`);
-}
-
-function showPlaceDetail(place) {
-  const linked = allEvents(activeTrip).filter(event => event.placeId === place.id);
-  openDetail(place.category, place.name, `<div class="detail-section"><p>${escapeHtml(place.details || '')}</p></div><div class="detail-section"><h3>Trip appearances</h3>${linked.map(event => `<p>${formatDate(event.date)} — ${escapeHtml(event.title)}</p>`).join('') || '<p>No dated events linked.</p>'}</div><div class="detail-actions"><a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=16/${place.lat}/${place.lng}">Open map</a></div>`);
-}
-
-function openDetail(eyebrow, title, body) {
-  $('#detailEyebrow').textContent = eyebrow;
-  $('#detailTitle').textContent = title;
-  $('#detailBody').innerHTML = body;
-  $('#detailPane').classList.add('open');
-  $('#detailPane').setAttribute('aria-hidden','false');
-}
-
-function closeDetail() {
-  $('#detailPane').classList.remove('open');
-  $('#detailPane').setAttribute('aria-hidden','true');
-}
-
-function renderTripOptions() {
-  $('#tripOptions').innerHTML = trips.map(trip => `<button class="trip-option${trip.id === activeTrip.id ? ' active' : ''}" data-trip-id="${trip.id}"><span><strong>${escapeHtml(trip.name)}</strong><small>${escapeHtml(dateRange(trip))}</small></span><small>${trip.days.length} days</small></button>`).join('');
-  $$('.trip-option').forEach(button => button.addEventListener('click', () => {
-    activeTrip = trips.find(t => t.id === button.dataset.tripId);
-    localStorage.setItem(ACTIVE_TRIP_KEY, activeTrip.id);
-    selectedDate = activeTrip.days[0]?.date;
-    selectedEventId = null;
-    closeTripModal();
-    renderDashboard();
-  }));
-}
-
-function showView(name) {
-  $$('.view').forEach(view => view.classList.remove('active'));
-  $(`#${name}View`).classList.add('active');
-  $$('.sidebar nav button').forEach(button => button.classList.toggle('active', button.dataset.view === name));
-  location.hash = name;
-  $('#sidebar').classList.remove('open');
-  if (name === 'dashboard') setTimeout(() => map.invalidateSize(), 50);
-  if (name === 'sources') renderSources();
-}
-
-async function parseFile(file) {
-  const ext = file.name.split('.').pop().toLowerCase();
-  let parsed = { kind: ext, preview: '', sheets: [] };
-  if (['txt','md','csv','json'].includes(ext)) {
-    const text = await file.text();
-    parsed.preview = text.slice(0, 4000);
-    if (ext === 'json') {
-      try { parsed.json = JSON.parse(text); } catch { parsed.error = 'Invalid JSON'; }
-    }
-  } else if (['xlsx','xls'].includes(ext) && window.XLSX) {
-    const buffer = await file.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type: 'array' });
-    parsed.sheets = workbook.SheetNames.map(name => ({ name, rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, blankrows: false }).slice(0, 500) }));
-    parsed.preview = parsed.sheets.map(sheet => `SHEET: ${sheet.name}\n${sheet.rows.slice(0,20).map(row => row.join(' | ')).join('\n')}`).join('\n\n').slice(0, 10000);
-  } else {
-    parsed.preview = 'Stored as reference. Automatic text extraction is not available for this file type in Voyara 0.3.0.';
-  }
-  return parsed;
-}
-
-async function importFiles(files) {
-  for (const file of files) {
-    const parsed = await parseFile(file);
-    await dbPut({
-      id: crypto.randomUUID(),
-      title: file.name,
-      type: file.type || file.name.split('.').pop().toUpperCase(),
-      mode: 'copy',
-      status: parsed.error ? 'error' : 'copied',
-      size: file.size,
-      modified: file.lastModified,
-      importedAt: new Date().toISOString(),
-      parsed,
-      blob: file
-    });
-  }
-  await renderSources();
-}
-
-async function addUrlSource() {
-  const url = $('#sourceUrl').value.trim();
-  if (!url) return;
-  let status = 'reference';
-  let preview = 'Open-link source registered. Voyara will open the original for authoritative editing.';
-  await dbPut({ id: crypto.randomUUID(), title: deriveUrlTitle(url), type: detectUrlType(url), mode:'link', status, url, importedAt:new Date().toISOString(), parsed:{preview} });
-  $('#sourceUrl').value = '';
-  await renderSources();
-}
-
-async function renderSources() {
-  const localSources = await dbAll();
-  const combined = [...activeTrip.sources.map(source => ({...source,mode:'link',importedAt:'Seed reference'})), ...localSources];
-  $('#sourceCountText').textContent = `${combined.length} project sources`;
-  $('#sourceCards').innerHTML = combined.map(source => `<article class="source-card"><header><div><strong>${escapeHtml(source.title)}</strong><small>${escapeHtml(source.type || 'Source')}</small></div><span class="category-chip">${escapeHtml(source.status || source.mode)}</span></header><small>${source.mode === 'copy' ? 'Copied into browser-private project library' : 'Linked reference'}${source.size ? ` · ${formatBytes(source.size)}` : ''}</small><div class="actions">${source.url ? `<a href="${source.url}" target="_blank" rel="noreferrer">Open source</a>` : ''}<button data-source-detail="${source.id}">Inspect</button></div></article>`).join('') || '<p>No sources yet.</p>';
-  $$('[data-source-detail]').forEach(button => button.addEventListener('click', async () => {
-    const source = combined.find(s => s.id === button.dataset.sourceDetail);
-    openDetail('Source reference', source.title, `<div class="detail-section"><h3>Status</h3><p>${escapeHtml(source.status || source.mode)}</p></div><div class="detail-section"><h3>Parsed preview</h3><p style="white-space:pre-wrap">${escapeHtml(source.parsed?.preview || 'No local preview. Open the original source.')}</p></div>${source.url ? `<div class="detail-actions"><a href="${source.url}" target="_blank" rel="noreferrer">Open original</a></div>` : ''}`);
-  }));
-}
-
-async function reprocessSources() {
-  const sources = await dbAll();
-  for (const source of sources.filter(s => s.blob)) {
-    source.parsed = await parseFile(source.blob);
-    source.status = source.parsed.error ? 'error' : 'copied';
-    source.reprocessedAt = new Date().toISOString();
-    await dbPut(source);
-  }
-  await renderSources();
-}
-
-async function loadWorkbookFromUrl() {
-  const url = $('#workbookUrl').value.trim();
-  if (!url) return;
-  $('#workbookStatus').textContent = 'Loading workbook…';
-  try {
-    const response = await fetch(normalizeWorkbookUrl(url));
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const buffer = await response.arrayBuffer();
-    const workbook = XLSX.read(buffer, { type:'array' });
-    const configSheet = workbook.Sheets.Config;
-    if (configSheet) {
-      const rows = XLSX.utils.sheet_to_json(configSheet, { defval:'' });
-      const config = Object.fromEntries(rows.map(row => [String(row.Key || row.key), row.Value ?? row.value]));
-      const workbookSchema = Number(config.workbook_schema_version || 1);
-      $('#compatibilityText').textContent = workbookSchema === WORKBOOK_SCHEMA_VERSION ? `Workbook schema ${workbookSchema} is compatible.` : `Workbook schema ${workbookSchema} differs from required schema ${WORKBOOK_SCHEMA_VERSION}. Loaded read-only.`;
-    }
-    $('#workbookStatus').textContent = `Loaded ${workbook.SheetNames.length} sheets: ${workbook.SheetNames.join(', ')}`;
-  } catch (error) {
-    $('#workbookStatus').textContent = `Could not load workbook: ${error.message}. Open-link access may not provide a directly downloadable file.`;
-  }
-}
-
-function normalizeWorkbookUrl(url) {
-  const match = url.match(/docs\.google\.com\/spreadsheets\/d\/([^/]+)/);
-  if (match) return `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=xlsx`;
-  return url;
-}
-
-function renderSettings() {
-  $('#settingsVersion').textContent = APP_VERSION;
-  $('#settingsBuild').textContent = BUILD_DATE;
-  $('#settingsWorkbookSchema').textContent = WORKBOOK_SCHEMA_VERSION;
-  $('#settingsCacheSchema').textContent = CACHE_SCHEMA_VERSION;
-  $('#workbookUrl').value = settings.workbookUrl;
-  $('#visibleLines').value = String(settings.visibleLines);
-  $('#fitBoundsSetting').checked = settings.fitBounds;
-  $('#hideScrollbarSetting').checked = settings.hideScrollbars;
-  $('#versionPill').textContent = `v${APP_VERSION}`;
-}
-
-function persistSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  document.documentElement.style.setProperty('--visible-lines', settings.visibleLines);
-}
-
-function deriveUrlTitle(url) {
-  try { return new URL(url).hostname.replace(/^www\./,''); } catch { return 'Linked source'; }
-}
-function detectUrlType(url) {
-  if (url.includes('/document/')) return 'Google Doc';
-  if (url.includes('/spreadsheets/')) return 'Google Sheet';
-  if (url.includes('mail.google.com')) return 'Gmail';
-  return 'Web link';
-}
-function formatBytes(bytes) { if (!bytes) return ''; const units=['B','KB','MB','GB']; const i=Math.min(Math.floor(Math.log(bytes)/Math.log(1024)),3); return `${(bytes/1024**i).toFixed(i?1:0)} ${units[i]}`; }
-function capitalize(value='') { return value.charAt(0).toUpperCase()+value.slice(1); }
-function escapeHtml(value='') { return String(value).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
-
-function openTripModal() { $('#tripModal').classList.add('open'); $('#tripModal').setAttribute('aria-hidden','false'); }
-function closeTripModal() { $('#tripModal').classList.remove('open'); $('#tripModal').setAttribute('aria-hidden','true'); }
-
-function bindEvents() {
-  $('#tripSelector').addEventListener('click', openTripModal);
-  $('#closeTripModal').addEventListener('click', closeTripModal);
-  $('#tripModal').addEventListener('click', event => { if (event.target === $('#tripModal')) closeTripModal(); });
-  $('#closeDetail').addEventListener('click', closeDetail);
-  $('#fitMapButton').addEventListener('click', fitMap);
-  $('#refreshButton').addEventListener('click', () => { renderDashboard(); renderSources(); });
-  $('#settingsButton').addEventListener('click', () => showView('settings'));
-  $('#mobileMenu').addEventListener('click', () => $('#sidebar').classList.toggle('open'));
-  $$('.sidebar nav button').forEach(button => button.addEventListener('click', () => showView(button.dataset.view)));
-  $('#previousDay').addEventListener('click', () => stepDay(-1));
-  $('#nextDay').addEventListener('click', () => stepDay(1));
-  const fileInput = $('#fileInput');
-  fileInput.addEventListener('change', () => importFiles([...fileInput.files]));
-  ['dragenter','dragover'].forEach(type => $('#dropZone').addEventListener(type, event => { event.preventDefault(); $('#dropZone').classList.add('dragging'); }));
-  ['dragleave','drop'].forEach(type => $('#dropZone').addEventListener(type, event => { event.preventDefault(); $('#dropZone').classList.remove('dragging'); }));
-  $('#dropZone').addEventListener('drop', event => importFiles([...event.dataTransfer.files]));
-  $('#addUrlButton').addEventListener('click', addUrlSource);
-  $('#reprocessButton').addEventListener('click', reprocessSources);
-  $('#saveWorkbookUrl').addEventListener('click', () => { settings.workbookUrl = $('#workbookUrl').value.trim(); persistSettings(); $('#workbookStatus').textContent = 'Workbook URL saved on this device.'; });
-  $('#loadWorkbookUrl').addEventListener('click', loadWorkbookFromUrl);
-  $('#visibleLines').addEventListener('change', event => { settings.visibleLines = Number(event.target.value); persistSettings(); renderOverview(); });
-  $('#fitBoundsSetting').addEventListener('change', event => { settings.fitBounds = event.target.checked; persistSettings(); });
-  $('#hideScrollbarSetting').addEventListener('change', event => { settings.hideScrollbars = event.target.checked; persistSettings(); document.body.classList.toggle('show-scrollbars', !settings.hideScrollbars); });
-  $('#clearLibraryButton').addEventListener('click', async () => { if (confirm('Clear all copied source files from this browser? Original files are not affected.')) { await dbClear(); await renderSources(); } });
-  window.addEventListener('hashchange', () => showView(location.hash.replace('#','') || 'dashboard'));
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeTripModal(); closeDetail(); $('#sidebar').classList.remove('open'); } });
-}
-
-function stepDay(direction) {
-  const index = activeTrip.days.findIndex(day => day.date === selectedDate);
-  const next = activeTrip.days[Math.max(0, Math.min(activeTrip.days.length - 1, index + direction))];
-  if (next) {
-    selectDate(next.date);
-    document.querySelector(`[data-date="${CSS.escape(next.date)}"]`)?.scrollIntoView({ behavior:'smooth', block:'nearest', inline:'center' });
-  }
-}
-
-async function start() {
-  document.title = `${APP_NAME} ${APP_VERSION}`;
+  buildNav();
   initMap();
-  bindEvents();
-  renderSettings();
-  renderDashboard();
-  await renderSources();
-  showView(location.hash.replace('#','') || 'dashboard');
+  bindUI();
+  restoreTileLayout();
+  renderAll();
+  show(location.hash.slice(1)||'dashboard');
 }
 
-start();
+function buildNav(){
+  $('#primaryNav').innerHTML=navItems.map(([id,label])=>`<button data-nav="${id}"><span>${esc(label)}</span></button>`).join('');
+  $$('[data-nav]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.nav)));
+}
+
+function initMap(){
+  map=L.map('map',{zoomControl:true,attributionControl:true}).setView([35,135.6],8);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  markerLayer=L.layerGroup().addTo(map);
+  routeLayer=L.layerGroup().addTo(map);
+}
+
+function bindUI(){
+  $('#tripSelector').onclick=()=>$('#tripModal').classList.add('open');
+  $('#closeTripModal').onclick=()=>$('#tripModal').classList.remove('open');
+  $('#tripModal').onclick=e=>{if(e.target.id==='tripModal')$('#tripModal').classList.remove('open')};
+  $('#closeDetail').onclick=()=>$('#detailPane').classList.remove('open');
+  $('#settingsButton').onclick=()=>show('settings');
+  $('#refreshButton').onclick=()=>{rebuildExtraction();renderAll();status('Dashboard rebuilt from current workspace')};
+  $('#navToggle').onclick=()=>$('#appShell').classList.toggle('nav-collapsed');
+  $('#fitMapButton').onclick=fitDestination;
+  $('#editCanvasButton').onclick=toggleCanvasEdit;
+  $$('[data-open-page]').forEach(b=>b.onclick=()=>show(b.dataset.openPage));
+  $$('[data-map-filter]').forEach(b=>b.onclick=()=>{currentFilter=b.dataset.mapFilter;$$('[data-map-filter]').forEach(x=>x.classList.toggle('active',x===b));renderMap()});
+  $('#fileInput').onchange=e=>importFiles(e.target.files);
+  $('.drop-zone').ondragover=e=>e.preventDefault();
+  $('.drop-zone').ondrop=e=>{e.preventDefault();importFiles(e.dataTransfer.files)};
+  $('#addUrlButton').onclick=addUrl;
+  $('#rebuildSourcesButton').onclick=()=>{rebuildExtraction();renderAll();status('Extracted buckets rebuilt')};
+  $('#clearSourcesButton').onclick=clearSources;
+  $('#visibleLines').onchange=e=>saveSettings({visibleLines:Number(e.target.value)});
+  $('#fitBoundsSetting').onchange=e=>saveSettings({fitBounds:e.target.checked});
+  $('#compactDashboardSetting').onchange=e=>saveSettings({compactDashboard:e.target.checked});
+  $('#resetLayoutButton').onclick=resetTileLayout;
+  $('#clearLibraryButton').onclick=clearSources;
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#detailPane').classList.remove('open');$('#tripModal').classList.remove('open')}});
+  initTileDnD();
+}
+
+function saveSettings(patch){
+  Object.assign(settings,patch);localStorage.setItem(KEYS.settings,JSON.stringify(settings));renderAll();
+}
+
+function renderAll(){
+  $('#currentTripName').textContent=activeTrip.name;
+  renderTripOptions();renderSnapshot();renderReadiness();renderItinerary();renderTiles();renderMap();renderSources();
+}
+
+function renderTripOptions(){
+  $('#tripOptions').innerHTML=trips.map(t=>`<button class="trip-option ${t.id===activeTrip.id?'active':''}" data-trip="${t.id}"><strong>${esc(t.name)}</strong><br><small>${esc(dateRange(t))}</small></button>`).join('');
+  $$('[data-trip]').forEach(b=>b.onclick=()=>{activeTrip=trips.find(t=>t.id===b.dataset.trip);localStorage.setItem(KEYS.active,activeTrip.id);$('#tripModal').classList.remove('open');renderAll()});
+}
+
+function renderSnapshot(){
+  const rows=[
+    ['Destination',activeTrip.destination||activeTrip.name],['Travel dates',dateRange(activeTrip)],
+    ['Days',(activeTrip.days||[]).length],['Travelers',activeTrip.travelers||'Not found'],
+    ['Weather',activeTrip.weather||'Not found'],['Budget',activeTrip.budget||'Not found'],
+    ['Currency',activeTrip.currency||'Not found'],['Time difference',activeTrip.timeDifference||'Not found'],
+    ['Passport',activeTrip.passport||'Not found'],['Trip status',activeTrip.status||'Unknown']
+  ];
+  $('#snapshotList').innerHTML=rows.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+}
+
+function readinessFromData(){
+  const categories={
+    Flights:bucketItems('transportation').some(x=>/flight/i.test(`${x.title} ${x.category}`)),
+    Hotels:bucketItems('reservations').some(x=>/hotel/i.test(`${x.title} ${x.category}`)),
+    Transportation:bucketItems('transportation').length>0,
+    Tickets:bucketItems('reservations').some(x=>/ticket|museum|show|attraction|tour/i.test(`${x.title} ${x.category}`)),
+    Preparation:bucketItems('important-dates').length>0,
+    Emergency:bucketItems('health').length>0
+  };
+  const score=Math.round(Object.values(categories).filter(Boolean).length/Object.keys(categories).length*100);
+  return {score:activeTrip.readiness??score,categories};
+}
+function renderReadiness(){
+  const {score,categories}=readinessFromData();
+  $('#readinessRing').style.setProperty('--p',score);$('#readinessValue').textContent=`${score}%`;
+  $('#readinessLines').innerHTML=Object.entries(categories).map(([k,v])=>`<p>${v?'✓':'○'} ${k}</p>`).join('');
+}
+
+function renderItinerary(){
+  const maxLines=settings.visibleLines;
+  $('#dayColumns').innerHTML=(activeTrip.days||[]).map(d=>`<section class="day-column">
+    <button class="day-head" data-day="${d.date}"><strong>${fmt(d.date,{weekday:'short',month:'short',day:'numeric'})}</strong><span>${esc(d.city)}</span></button>
+    ${['morning','afternoon','evening'].map(period=>`<div class="period"><div class="period-label">${period}</div>
+      ${(d[period]||[]).slice(0,maxLines).map(e=>`<button class="event-line" data-event="${e.id}"><span class="event-title">${esc(e.title)}</span><span class="category-chip">${esc(e.category)}</span></button>`).join('')||'<span class="empty-note">—</span>'}
+    </div>`).join('')}
+  </section>`).join('');
+  $$('[data-event]').forEach(b=>b.onclick=()=>openEvent(b.dataset.event));
+  $$('[data-day]').forEach(b=>b.onclick=()=>openDay(b.dataset.day));
+}
+
+function renderTiles(){
+  const list=(id,arr,limit=3)=>$(id).innerHTML=arr.slice(0,limit).map(x=>`<div class="compact-item"><span>${esc(x.title||x.name||x.text)}</span><span>${esc(x.category||x.status||'')}</span></div>`).join('')||'<div class="empty-note">No items recovered yet</div>';
+  list('#reservationList',bucketItems('reservations'));
+  list('#transportList',bucketItems('transportation'));
+  list('#foodList',bucketItems('food'));
+  list('#attractionList',bucketItems('attractions'));
+  list('#attentionList',[...(activeTrip.alerts||[]).map(a=>({title:a.title,category:a.level})),...bucketItems('important-dates')]);
+  const healthPlaces=(activeTrip.places||[]).filter(p=>/medical|hospital|dentist|pharmacy/i.test(`${p.category} ${p.name}`));
+  list('#healthList',[...healthPlaces,...bucketItems('health')]);
+
+  const economics=bucketItems('economics');
+  $('#economicsSummary').innerHTML=`<div><small>Budget</small><br><strong>${esc(activeTrip.budget||'Not found')}</strong></div><div><small>Recovered</small><br><strong>${economics.length}</strong></div>`;
+  $('#weatherValue').textContent=activeTrip.weather||bucketItems('weather')[0]?.title||'Not found';
+  $('#researchSummary').textContent=`${bucketItems('research').length} research fragments`;
+  $('#decisionSummary').textContent=`${bucketItems('decisions').length} candidate or decision items`;
+  $('#sourceSummary').textContent=`${(activeTrip.sources||[]).length+sourceLibrary().length} registered sources`;
+}
+
+function renderMap(){
+  markerLayer.clearLayers();routeLayer.clearLayers();
+  const places=(activeTrip.places||[]).filter(p=>currentFilter==='all'||p.category===currentFilter||(currentFilter==='Food'&&/food|restaurant/i.test(p.category)));
+  places.forEach(p=>{
+    const m=L.marker([p.lat,p.lng]).addTo(markerLayer);
+    m.bindPopup(`<strong>${esc(p.name)}</strong><br>${esc(p.category)}<br><a target="_blank" rel="noreferrer" href="${googlePlace(p)}">Open in Google Maps</a>`);
+    m.on('click',()=>openPlace(p.id));
+  });
+  const route=(activeTrip.days||[]).flatMap(d=>['morning','afternoon','evening'].flatMap(k=>(d[k]||[]).map(e=>(activeTrip.places||[]).find(p=>p.id===e.placeId)).filter(Boolean))).filter(p=>!p.excludeFromBounds);
+  const unique=[];route.forEach(p=>{if(!unique.some(x=>x.id===p.id))unique.push(p)});
+  if(unique.length>1)L.polyline(unique.map(p=>[p.lat,p.lng]),{color:'#2758d8',weight:3,opacity:.55,dashArray:'7 6'}).addTo(routeLayer);
+  if(settings.fitBounds)fitDestination();
+}
+function fitDestination(){
+  const pts=(activeTrip.places||[]).filter(p=>!p.excludeFromBounds).map(p=>[p.lat,p.lng]);
+  if(pts.length)map.fitBounds(L.latLngBounds(pts).pad(.12),{maxZoom:13});
+}
+
+function openEvent(id){
+  const e=flattenedEvents().find(x=>x.id===id);if(!e)return;
+  const p=(activeTrip.places||[]).find(x=>x.id===e.placeId);
+  openDetail(`${fmt(e.date)} · ${e.period}`,e.title,`<div class="detail-section"><p>${esc(e.city)} · ${esc(e.category)}</p></div>${p?`<div class="detail-section"><h3>${esc(p.name)}</h3><p>${esc(p.details||'')}</p><div class="detail-actions"><a target="_blank" href="${googlePlace(p)}">Open in Google Maps</a></div></div>`:''}${sourceLinks()}`);
+}
+function openPlace(id){
+  const p=(activeTrip.places||[]).find(x=>x.id===id);if(!p)return;
+  openDetail(p.category,p.name,`<div class="detail-section"><p>${esc(p.details||'')}</p><div class="detail-actions"><a target="_blank" href="${googlePlace(p)}">Open in Google Maps</a></div></div>${sourceLinks()}`);
+}
+function openDay(date){
+  const d=(activeTrip.days||[]).find(x=>x.date===date);if(!d)return;
+  const rows=['morning','afternoon','evening'].flatMap(k=>(d[k]||[]).map(e=>`${k.toUpperCase()} • ${e.title}`));
+  openDetail('Day overview',`${fmt(date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})} · ${d.city}`,`<div class="detail-section">${rows.map(x=>`<p>${esc(x)}</p>`).join('')}</div>${sourceLinks()}`);
+}
+function sourceLinks(){
+  const sources=[...(activeTrip.sources||[]),...sourceLibrary()];
+  return `<div class="detail-section"><h3>Original sources</h3>${sources.map(s=>s.url?`<p><a target="_blank" rel="noreferrer" href="${esc(s.url)}">${esc(s.title)}</a></p>`:`<p>${esc(s.title)}</p>`).join('')}</div>`;
+}
+function openDetail(k,t,b){$('#detailEyebrow').textContent=k;$('#detailTitle').textContent=t;$('#detailBody').innerHTML=b;$('#detailPane').classList.add('open')}
+
+function show(name){
+  $$('.view').forEach(v=>v.classList.remove('active'));
+  const shell=$('#appShell');
+  if(name==='dashboard'){shell.classList.add('dashboard-mode');$('#dashboardView').classList.add('active');setTimeout(()=>map.invalidateSize(),50)}
+  else if(name==='sources'){shell.classList.remove('dashboard-mode');$('#sourcesView').classList.add('active');renderSources()}
+  else if(name==='settings'){shell.classList.remove('dashboard-mode');$('#settingsView').classList.add('active')}
+  else{shell.classList.remove('dashboard-mode');$('#pageView').classList.add('active');renderPage(name)}
+  $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===name));location.hash=name;
+}
+
+function renderPage(name){
+  const [title,desc]=pageMeta[name]||[name,'Recovered travel information.'];
+  $('#pageTitle').textContent=title;$('#pageDescription').textContent=desc;
+  let items=name==='itinerary'?flattenedEvents():bucketItems(name);
+  if(name==='health'){
+    const places=(activeTrip.places||[]).filter(p=>/medical|hospital|dentist|pharmacy/i.test(`${p.category} ${p.name}`)).map(p=>({title:p.name,category:p.category,text:p.details,place:p}));
+    items=[...places,...items];
+  }
+  if(name==='important-dates')items=[...(activeTrip.alerts||[]).map(a=>({title:a.title,category:a.level})),...items];
+  if(name==='economics')items=[{title:`Budget: ${activeTrip.budget||'Not found'}`,category:'Budget'},{title:`Currency: ${activeTrip.currency||'Not found'}`,category:'Currency'},...items];
+
+  $('#structuredPanel').innerHTML=`<div class="structured-grid">${items.map(x=>`<article class="structured-card">
+    <h3>${esc(x.title||x.name||x.text)}</h3>
+    <div class="meta"><span>${esc(x.category||'Unclassified')}</span>${x.date?`<span>${esc(fmt(x.date))}</span>`:''}${x.sourceTitle?`<span>${esc(x.sourceTitle)}</span>`:''}</div>
+    ${x.text&&x.text!==x.title?`<p>${esc(x.text)}</p>`:''}
+    ${x.place?`<a target="_blank" href="${googlePlace(x.place)}">Open in Google Maps</a>`:''}
+    ${x.sourceUrl?`<a target="_blank" href="${esc(x.sourceUrl)}">Open source</a>`:''}
+  </article>`).join('')||'<p>No structured items yet. Add source material in Workspace.</p>'}</div>`;
+
+  const raw=[`TRIP • ${activeTrip.name}`,`SUMMARY • ${activeTrip.summary||''}`,...items.map(x=>`• ${x.title||x.name||x.text}\n  [${x.category||'Unclassified'}]${x.sourceTitle?`\n  Source: ${x.sourceTitle}`:''}`)];
+  $('#rawBucket').textContent=raw.join('\n\n');
+}
+
+async function importFiles(files){
+  const current=sourceLibrary();
+  for(const file of files){
+    const source={id:crypto.randomUUID(),title:file.name,type:file.type||file.name.split('.').pop()?.toUpperCase()||'File',status:'imported',tripId:activeTrip.id,importedAt:new Date().toISOString(),text:'',tables:[]};
+    try{
+      const ext=file.name.split('.').pop().toLowerCase();
+      if(['txt','md','csv','json'].includes(ext)){
+        source.text=await file.text();
+      }else if(['xlsx','xls'].includes(ext)){
+        const ab=await file.arrayBuffer();
+        const wb=XLSX.read(ab,{type:'array'});
+        const sections=[];
+        for(const sheetName of wb.SheetNames){
+          const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:''});
+          source.tables.push({sheet:sheetName,rows});
+          sections.push(`# ${sheetName}\n${rows.map(r=>r.filter(v=>v!=='').join(' | ')).filter(Boolean).join('\n')}`);
+        }
+        source.text=sections.join('\n\n');
+      }else{
+        source.status='reference-only';
+      }
+    }catch(err){
+      source.status='parse-error';source.error=String(err);
+    }
+    current.push(source);
+  }
+  localStorage.setItem(KEYS.sources,JSON.stringify(current));
+  rebuildExtraction();renderAll();renderSources();status(`${files.length} source file(s) imported`);
+}
+
+function splitFragments(text){
+  return String(text||'').split(/\r?\n+/).map(s=>s.trim()).filter(Boolean).flatMap(line=>{
+    if(line.length<260)return [line];
+    return line.split(/(?<=[.!?])\s+/).filter(Boolean);
+  });
+}
+function classifyFragment(fragment){
+  const buckets=bucketRules.filter(([,rx])=>rx.test(fragment)).map(([name])=>name);
+  if(!buckets.length)buckets.push('research');
+  let category='Note';
+  if(/\bflight|airport\b/i.test(fragment))category='Flight';
+  else if(/\bhotel|check[- ]?in\b/i.test(fragment))category='Hotel';
+  else if(/\btrain|rail|metro|taxi|bus|ferry|transfer\b/i.test(fragment))category='Transit';
+  else if(/\brestaurant|food|breakfast|lunch|dinner|ramen|cuisine\b/i.test(fragment))category='Food';
+  else if(/\bhospital|medical|dentist|pharmacy|emergency\b/i.test(fragment))category='Health';
+  else if(/\b(candidate|option|possible|maybe|consider)\b/i.test(fragment))category='Candidate';
+  else if(/\b(deadline|must|need|before|due)\b/i.test(fragment))category='Action';
+  else if(/\b(attraction|museum|tour|castle|temple|cruise|expo|show|park)\b/i.test(fragment))category='Attraction';
+  return {buckets,category};
+}
+function rebuildExtraction(){
+  const extracted=[];
+  sourceLibrary().forEach(source=>{
+    splitFragments(source.text).forEach((fragment,index)=>{
+      const {buckets,category}=classifyFragment(fragment);
+      extracted.push({
+        id:`${source.id}:${index}`,tripId:source.tripId,title:fragment.slice(0,130),
+        text:fragment,category,buckets,sourceId:source.id,sourceTitle:source.title,
+        sourceUrl:source.url||'',confidence:buckets.length>1?.88:.7
+      });
+    });
+  });
+  localStorage.setItem(KEYS.extracted,JSON.stringify(extracted));
+}
+function renderSources(){
+  const all=[...(activeTrip.sources||[]).map(s=>({...s,builtIn:true})),...sourceLibrary()];
+  $('#sourceCards').innerHTML=all.map(s=>`<article class="source-card">
+    <strong>${esc(s.title)}</strong>
+    <p>${esc(s.type||'Source')} · ${esc(s.status||'reference')}</p>
+    <div class="source-meta"><span>${s.text?`${splitFragments(s.text).length} fragments`:'reference'}</span>${s.importedAt?`<span>${esc(fmt(s.importedAt.slice(0,10)))}</span>`:''}</div>
+    ${s.url?`<a target="_blank" rel="noreferrer" href="${esc(s.url)}">Open original</a>`:''}
+    ${!s.builtIn?`<button data-remove-source="${s.id}">Remove</button>`:''}
+  </article>`).join('');
+  $$('[data-remove-source]').forEach(b=>b.onclick=()=>removeSource(b.dataset.removeSource));
+}
+function removeSource(id){
+  localStorage.setItem(KEYS.sources,JSON.stringify(sourceLibrary().filter(s=>s.id!==id)));rebuildExtraction();renderAll();renderSources();
+}
+function addUrl(){
+  const u=$('#sourceUrl').value.trim();if(!u)return;
+  let host='Open-link source';try{host=new URL(u).hostname}catch{}
+  const list=sourceLibrary();list.push({id:crypto.randomUUID(),title:host,type:'Open-link source',status:'reference',url:u,tripId:activeTrip.id,importedAt:new Date().toISOString(),text:''});
+  localStorage.setItem(KEYS.sources,JSON.stringify(list));$('#sourceUrl').value='';renderAll();renderSources();status('Source link added');
+}
+function clearSources(){
+  if(!confirm('Clear imported sources and extracted buckets from this browser?'))return;
+  localStorage.removeItem(KEYS.sources);localStorage.removeItem(KEYS.extracted);renderAll();renderSources();
+}
+
+function toggleCanvasEdit(){
+  editCanvas=!editCanvas;$('#dashboardCanvas').classList.toggle('canvas-edit',editCanvas);$('#editCanvasButton').textContent=editCanvas?'Done arranging':'Arrange tiles';
+  status(editCanvas?'Drag tiles and use ↔ to resize':'Tile layout saved');
+}
+function initTileDnD(){
+  let dragged=null;
+  $$('.tile').forEach(tile=>{
+    tile.draggable=true;
+    tile.addEventListener('dragstart',e=>{if(!editCanvas){e.preventDefault();return}dragged=tile;tile.classList.add('dragging')});
+    tile.addEventListener('dragend',()=>{tile.classList.remove('dragging');$$('.tile').forEach(t=>t.classList.remove('drag-over'));saveTileOrder()});
+    tile.addEventListener('dragover',e=>{if(editCanvas&&dragged&&dragged!==tile){e.preventDefault();tile.classList.add('drag-over')}});
+    tile.addEventListener('dragleave',()=>tile.classList.remove('drag-over'));
+    tile.addEventListener('drop',e=>{if(!editCanvas||!dragged||dragged===tile)return;e.preventDefault();tile.classList.remove('drag-over');const canvas=$('#dashboardCanvas');const nodes=[...canvas.children];const from=nodes.indexOf(dragged),to=nodes.indexOf(tile);if(from<to)canvas.insertBefore(dragged,tile.nextSibling);else canvas.insertBefore(dragged,tile);saveTileOrder()});
+    tile.querySelector('.tile-resize')?.addEventListener('click',e=>{e.stopPropagation();cycleTileSize(tile)});
+  });
+}
+function cycleTileSize(tile){
+  const sizes=[[2,1],[3,1],[3,2],[4,2],[6,3]];
+  const current=[Number(tile.dataset.w||2),Number(tile.dataset.h||1)];
+  const idx=sizes.findIndex(([w,h])=>w===current[0]&&h===current[1]);
+  const next=sizes[(idx+1)%sizes.length];
+  tile.dataset.w=next[0];tile.dataset.h=next[1];applyTileSize(tile);saveTileSizes();setTimeout(()=>map.invalidateSize(),50);
+}
+function applyTileSize(tile){
+  tile.style.setProperty('--tile-w',tile.dataset.w||2);tile.style.setProperty('--tile-h',tile.dataset.h||1);
+}
+function saveTileOrder(){localStorage.setItem(KEYS.tileOrder,JSON.stringify([...$('#dashboardCanvas').children].map(x=>x.dataset.tile)))}
+function saveTileSizes(){localStorage.setItem(KEYS.tileSizes,JSON.stringify(Object.fromEntries($$('.tile').map(t=>[t.dataset.tile,[t.dataset.w,t.dataset.h]]))))}
+function restoreTileLayout(){
+  const order=JSON.parse(localStorage.getItem(KEYS.tileOrder)||'null');
+  if(order){const canvas=$('#dashboardCanvas');order.forEach(id=>{const tile=canvas.querySelector(`[data-tile="${id}"]`);if(tile)canvas.appendChild(tile)})}
+  const sizes=JSON.parse(localStorage.getItem(KEYS.tileSizes)||'{}');
+  $$('.tile').forEach(tile=>{if(sizes[tile.dataset.tile]){[tile.dataset.w,tile.dataset.h]=sizes[tile.dataset.tile]}applyTileSize(tile)});
+}
+function resetTileLayout(){
+  localStorage.removeItem(KEYS.tileOrder);localStorage.removeItem(KEYS.tileSizes);location.reload();
+}
+
+init();

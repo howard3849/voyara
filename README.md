@@ -1,54 +1,38 @@
-# Voyara 0.3.0
+# Voyara
 
-Voyara is a read-only, map-first travel overview application. Original Google Docs, Google Sheets, PDFs, spreadsheets, and notes remain the source of truth. Voyara presents the whole trip through an interactive map, a compact Morning / Afternoon / Evening overview, supporting tiles, and source-linked detail panels.
+Voyara is a read-only travel intelligence dashboard that turns scattered, freeform itinerary files into a structured whole-trip view. It centers the experience on an interactive destination map and a vertical day-column itinerary, then organizes reservations, transportation, economics, weather, food, attractions, research, decisions, health, deadlines, and sources into responsive dashboard tiles. Original Google Docs, Sheets, PDFs, and notes remain authoritative.
+
+## Requirements
+- Static web hosting such as GitHub Pages.
+- Source documents must be accessible by open/share link, or copied into the browser workspace.
+- JavaScript must be enabled.
+- Internet access is needed for map tiles and remote source links.
 
 ## Architecture
-
 - Static HTML, CSS, and JavaScript
-- Compatible with GitHub Pages
-- No Node runtime required for the product
-- No SQL database
-- No Google OAuth
-- No Apps Script
-- Settings in localStorage
-- Temporary view state in sessionStorage
-- Copied source files and parsed cache in IndexedDB
-- Optional Google workbook used as a read-only source index and configuration workbook
+- No Node runtime, SQL, Google OAuth, or Apps Script
+- Local settings in browser storage
+- Read-only source workflow: edit the original, return to Voyara, and refresh
 
 ## Run locally
+Double-click `dev/Start Voyara.command`, or run `python3 -m http.server 8787 --bind 127.0.0.1`.
 
-Double-click:
+## Version history
 
-`dev/Start Voyara.command`
+### 0.5.1 — Cache-safe launch
 
-Or run:
+The Mac launchers now read the current `VERSION` file and open Voyara with a release-specific URL such as `/?release=0.5.1`. This prevents the browser from silently restoring an older cached `index.html`; the release also adds cache-control hints and synchronizes all active version references.
 
-```bash
-cd "/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Itinerary Explorer"
-python3 -m http.server 8787 --bind 127.0.0.1
-```
+### 0.5.0 — Dashboard engine and extraction buckets
 
-Then open `http://localhost:8787`.
+Voyara now has a functional dashboard engine rather than a static shell. Tiles can be rearranged and resized with layouts saved locally; every tile opens a working bucket page; imported TXT, Markdown, CSV, JSON, XLS, and XLSX files are parsed in the browser and classified into shared travel buckets with source provenance. The destination map, vertical date-column itinerary, Google Maps actions, workspace rebuild flow, and presentation-only source model are wired together.
 
-## GitHub Pages
+### 0.4.1 — Corrected Mac launchers
 
-Upload the repository contents to a GitHub repository and enable Pages from the main branch root. The app is fully static.
+Corrected all development launcher scripts to use the actual Voyara repository path at `/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara`. The Start and native-app launchers now stop any existing server on port 8787 before starting the current release, preventing an older Voyara instance from remaining active.
 
-## Source workflow
+### 0.4.0 — Dashboard canvas skeleton
+Rebuilt the first page as a full-screen, non-scrolling dashboard canvas. Added the complete responsive tile skeleton, destination-only map bounds, Google Maps actions, vertical date columns with Morning/Afternoon/Evening sections, collapsible navigation for secondary pages, and generic recovered-content bucket pages for unfinished sections.
 
-1. Add a public or published Google Doc/Sheet URL, or drag files from anywhere on the device.
-2. Voyara copies imported files into its browser-local project library.
-3. Voyara extracts supported source content and refreshes the overview.
-4. To correct itinerary information, open and edit the original source.
-5. Return to Voyara and refresh the source to review the interpretation.
-
-## Supported local imports in 0.3.0
-
-- `.xlsx`, `.xls`, `.csv`
-- `.json`
-- `.txt`, `.md`
-- PDFs and images are retained as references but not fully parsed in this release.
-
-## Versioning
-
-Every release ZIP increments semantic versioning. The authoritative version is in `VERSION`; active references in the app, Settings, asset cache-busting values, README, package metadata, and changelog are synchronized before packaging.
+### 0.3.0 — Static map-first foundation
+Renamed the project to Voyara and converted it into a static GitHub Pages application. Added the first map, itinerary overview, source workspace, Settings page, and browser-local source handling while removing Node, SQL, OAuth, and Apps Script dependencies.

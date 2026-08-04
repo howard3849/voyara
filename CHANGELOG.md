@@ -1,16 +1,46 @@
 # Changelog
 
+## 0.5.1 — 2026-08-03
+
+- Launchers now open `/?release=<VERSION>` instead of the unversioned root URL.
+- Server readiness checks remain against the unversioned root endpoint.
+- Added browser cache-control hints to `index.html`.
+- Updated native Voyara.app launcher generation with the same cache-safe behavior.
+- Synchronized app, assets, workbook template, README, CHANGELOG, and package version.
+
+## 0.5.0 — 2026-08-03
+
+- Added movable and resizable dashboard tiles with locally persisted layout.
+- Made every dashboard tile clickable and connected it to a bucket detail page.
+- Added a common extracted-item metadata model with category, bucket, source, confidence, and trip association.
+- Added in-browser parsing for TXT, Markdown, CSV, JSON, XLS, and XLSX files.
+- Added universal rule-based classification into reservations, transportation, dates, economics, weather, food, attractions, health, research, and decisions.
+- Added raw monospace bucket fallback so recovered information remains visible before specialized tile designs are complete.
+- Added workspace rebuild, source removal, and clear-local-workspace controls.
+- Kept the destination-only map bounds rule and Google Maps external actions.
+- Updated workbook and extraction schemas.
+
+## 0.4.1 — 2026-08-03
+
+- Corrected all Mac launcher paths to the actual Voyara repository.
+- Start launcher now always terminates any process already listening on port 8787.
+- Native Voyara.app generator now uses the same restart-safe behavior.
+- Synchronized app and workbook template versions.
+
+## 0.4.0 — 2026-08-03
+
+- Rebuilt the default page as a full-screen, non-scrolling dashboard canvas.
+- Added the complete 15-bucket responsive tile skeleton.
+- Added destination-only map fitting that excludes distant home origins.
+- Changed all external place and route actions to Google Maps.
+- Replaced the itinerary table with vertical date columns containing Morning, Afternoon, and Evening sections and horizontal date scrolling.
+- Added collapsible secondary navigation and bucket detail pages.
+- Added generic monospace recovered-content views for unfinished buckets.
+- Added Trip Snapshot, Readiness, Important Dates, Reservations, Transportation, Economics, Weather, Food, Attractions, Health, Research, and Decision tiles.
+- Updated README and design documentation.
+
 ## 0.3.0 — 2026-08-03
 
 - Renamed the product to Voyara.
 - Rebuilt the app as a static GitHub Pages-compatible application.
-- Removed Node, Express, SQL, OAuth, Apps Script, and server API dependencies.
-- Added a continuous interactive OpenStreetMap map that fits trip bounds while allowing free pan and zoom.
-- Added the Morning / Afternoon / Evening overview table with multiline event blocks and right-aligned category chips.
-- Added synchronized map, date, event, and detail-panel selection.
-- Added read-only source management with copy-into-project using IndexedDB.
-- Added source URL registration, reference opening, reprocessing, and source-status diagnostics.
-- Added a Settings page with app, schema, workbook, map, import, cache, and version information.
-- Added Google workbook template support for Config, Trips, Sources, Days, Events, Places, Bookings, Tasks, and Notes.
-- Added version compatibility checks and synchronized cache-busting references.
-- Added macOS development launchers in dev/.
+- Added a map-first overview, source workspace, browser storage, and Settings page.

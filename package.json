@@ -1,9 +1,9 @@
 {
   "name": "voyara",
-  "version": "0.3.0",
+  "version": "0.5.1",
   "private": true,
-  "description": "Static, map-first travel overview dashboard",
+  "description": "Static, local-first travel knowledge dashboard",
   "scripts": {
-    "serve": "python3 -m http.server 8787 --bind 127.0.0.1"
+    "start": "python3 -m http.server 8787 --bind 127.0.0.1"
   }
 }

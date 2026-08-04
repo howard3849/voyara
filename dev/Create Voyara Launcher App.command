@@ -1,21 +1,41 @@
 #!/bin/zsh
 
-PROJECT_DIR="/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Itinerary Explorer"
+PROJECT_DIR="/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara"
 APP_PATH="$HOME/Applications/Voyara.app"
+PORT="${PORT:-8787}"
+
 mkdir -p "$HOME/Applications"
+
+if [ ! -d "$PROJECT_DIR" ]; then
+  echo "Voyara project folder was not found:"
+  echo "$PROJECT_DIR"
+  echo
+  read "?Press Return to close..."
+  exit 1
+fi
 
 SCRIPT=$(cat <<APPLESCRIPT
 on run
-  do shell script "cd " & quoted form of "$PROJECT_DIR" & " && if ! curl -fsS http://localhost:8787 >/dev/null 2>&1; then nohup python3 -m http.server 8787 --bind 127.0.0.1 > /tmp/voyara-server.log 2>&1 & fi"
+  set projectDir to "/Users/Admin/Library/Mobile Documents/com~apple~CloudDocs/Projects/Voyara"
+  set appVersion to do shell script "tr -d '[:space:]' < " & quoted form of (projectDir & "/VERSION")
+  set baseURL to "http://127.0.0.1:${PORT}"
+  set appURL to baseURL & "/?release=" & appVersion
+  do shell script "PIDS=$(lsof -tiTCP:${PORT} -sTCP:LISTEN 2>/dev/null); if [ -n \"$PIDS\" ]; then echo \"$PIDS\" | xargs kill 2>/dev/null || true; sleep 1; fi; cd " & quoted form of projectDir & " && nohup python3 -m http.server ${PORT} --bind 127.0.0.1 > /tmp/voyara-server.log 2>&1 &"
   delay 1
-  open location "http://localhost:8787"
+  open location appURL
 end run
 APPLESCRIPT
 )
 
-printf "%s" "$SCRIPT" > /tmp/voyara-launcher.applescript
-osacompile -o "$APP_PATH" /tmp/voyara-launcher.applescript
-rm -f /tmp/voyara-launcher.applescript
+TMP_SCRIPT="/tmp/voyara-launcher.applescript"
+printf "%s" "$SCRIPT" > "$TMP_SCRIPT"
+
+rm -rf "$APP_PATH"
+osacompile -o "$APP_PATH" "$TMP_SCRIPT"
+rm -f "$TMP_SCRIPT"
+
 open "$HOME/Applications"
 echo "Created $APP_PATH"
+echo "The launcher opens a version-specific URL to prevent stale cached releases."
+echo
 read "?Press Return to close..."
