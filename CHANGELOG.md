@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.5.5 — 2026-08-03
+
+- Added line-style icons to every left-navigation item.
+- Preserved usable icons in the collapsed navigation rail.
+- Moved Arrange Tiles, Rebuild Dashboard, and the version indicator into the shared top toolbar.
+- Hid dashboard-only controls on all secondary pages.
+- Fixed Dashboard navigation leaving an overlay that appeared as a blank gray canvas.
+- Re-rendered the active trip and invalidated the map when returning to Dashboard.
+- Hardened Leaflet sizing with ResizeObserver and explicit viewport invalidation.
+- Fixed map Fit to use only valid destination coordinates and avoid world-level fallback.
+- Sorted trip choices as upcoming/current, then recent past, then undated.
+- Synchronized all active version references to 0.5.5.
+
+## 0.5.4 — 2026-08-03
+
+- Corrected all visible and active version references to 0.5.4.
+- Rebuilt the top-right toolbar to match Chrona: phone, tablet, desktop, search, and settings.
+- Standardized shared toolbar controls at 44 pixels and increased the Settings gear size.
+- Added persistent phone, tablet, and desktop preview modes.
+- Added global search across trips, places, and extracted items.
+- Populated the Copenhagen–Stockholm–Scotland dashboard with 18 daily itinerary columns.
+- Added mapped hubs and major places across Copenhagen, Stockholm, Edinburgh, Stirling, Glasgow, and St Andrews.
+- Added structured transport, reservations, food, attractions, shows, tasks, and readiness data.
+
+## 0.5.3 — 2026-08-03
+
+- Fixed an undefined `shell` reference in `buildNav()` that stopped app initialization.
+- Confirmed the dashboard loads with `?release=0.5.3` and with the unversioned local URL.
+- Preserved anchored trip selection, dashboard overlay navigation, scrollable tile bodies, and tile size controls.
+- Synchronized app, asset, package, workbook, README, and CHANGELOG versions.
+
+## 0.5.2 — 2026-08-03
+
+- Added All Trips view with all bundled trips and imported-source trip inference.
+- Replaced the centered trip modal with a dropdown anchored below the trip selector.
+- Fixed the dashboard hamburger so it opens an overlay navigation panel.
+- Added direct dashboard access to Workspace/References and all secondary sections.
+- Added fixed tile headers with independently scrollable horizontal/vertical bodies.
+- Added explicit tile size presets from 2×1 through 12×3.
+- Standardized hamburger, refresh, and Settings controls at a 44-pixel touch target.
+- Added empty-state handling for trip shells that have not yet been structurally parsed.
+- Preserved static GitHub Pages compatibility and cache-safe launch behavior.
+
 ## 0.5.1 — 2026-08-03
 
 - Launchers now open `/?release=<VERSION>` instead of the unversioned root URL.

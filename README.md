@@ -19,6 +19,22 @@ Double-click `dev/Start Voyara.command`, or run `python3 -m http.server 8787 --b
 
 ## Version history
 
+### 0.5.5 — Navigation icons, compact toolbar, and reliable map fit
+
+Added an icon for every left-navigation destination so the collapsed rail remains identifiable. Dashboard-only Arrange and Rebuild controls now share the main top toolbar and disappear on secondary pages. Dashboard navigation reliably restores the canvas, trip choices are ordered from upcoming/current to recent past with undated items last, and map Fit now invalidates the Leaflet viewport before fitting valid destination coordinates.
+
+### 0.5.4 — Unified controls and populated Nordic/Scotland trip
+
+Voyara now uses the Chrona-style top-right controls for phone, tablet, desktop, search, and settings, with uniform 44-pixel buttons and a larger Settings gear. The Copenhagen–Stockholm–Scotland trip is no longer an empty shell: its August 11–28 itinerary, destination map, transportation, reservations, attractions, food, tasks, and major trip hubs are populated from the uploaded workbook.
+
+### 0.5.3 — Dashboard startup fix
+
+Fixed a JavaScript initialization error introduced in 0.5.2. The cache-busted page referenced an undefined navigation-shell variable while building the left menu, which stopped the application before dashboard data rendered. Voyara now initializes normally whether launched with or without the `?release=` query parameter.
+
+### 0.5.2 — Navigation, trip library, and tile usability
+
+Voyara now shows all bundled trips plus a trip shell inferred for every imported source. The trip chooser behaves like an anchored dropdown, the dashboard hamburger opens an overlay navigation panel, and Workspace/Reference is reachable directly from the dashboard. Tile headers remain fixed while their bodies scroll in either direction, and Arrange Tiles now exposes explicit width/height presets. Top-bar controls, including Settings, use a standardized 44-pixel button size.
+
 ### 0.5.1 — Cache-safe launch
 
 The Mac launchers now read the current `VERSION` file and open Voyara with a release-specific URL such as `/?release=0.5.1`. This prevents the browser from silently restoring an older cached `index.html`; the release also adds cache-control hints and synchronizes all active version references.

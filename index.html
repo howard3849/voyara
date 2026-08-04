@@ -9,21 +9,29 @@
   <meta http-equiv="Expires" content="0">
   <title>Voyara</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="assets/styles.css?v=0.5.1">
+  <link rel="stylesheet" href="assets/styles.css?v=0.5.5">
 </head>
 <body>
 <div class="app-shell dashboard-mode" id="appShell">
   <header class="topbar">
     <div class="brand-group">
-      <button class="icon-button" id="navToggle" aria-label="Toggle navigation">☰</button>
+      <button class="app-icon-button" id="navToggle" aria-label="Toggle navigation" title="Navigation"><span aria-hidden="true">☰</span></button>
       <a class="brand" href="#dashboard"><span class="brand-mark">V</span><span>Voyara</span></a>
       <button class="trip-selector" id="tripSelector"><span id="currentTripName">Trip</span><span>⌄</span></button>
     </div>
-    <div class="top-actions">
-      <button class="secondary compact" id="editCanvasButton">Arrange tiles</button>
-      <span class="version-pill" id="versionPill">v0.5.1</span>
-      <button class="icon-button" id="refreshButton" title="Rebuild dashboard">↻</button>
-      <button class="icon-button" id="settingsButton" title="Settings">⚙</button>
+    <div class="top-actions" aria-label="Display and application controls">
+      <div class="dashboard-actions">
+        <button class="secondary compact" id="editCanvasButton">Arrange tiles</button>
+        <button class="secondary compact" id="refreshButton">Rebuild dashboard</button>
+        <span class="version-pill" id="versionPill"></span>
+      </div>
+      <div class="display-mode-group" role="group" aria-label="Preview screen size">
+        <button class="app-icon-button display-mode-button" data-display-mode="phone" title="Phone view" aria-label="Phone view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="2.5" width="9" height="19" rx="2"></rect><circle cx="12" cy="18.5" r=".8" class="fill-icon"></circle></svg></button>
+        <button class="app-icon-button display-mode-button" data-display-mode="tablet" title="Tablet view" aria-label="Tablet view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2"></rect><circle cx="12" cy="18.5" r=".8" class="fill-icon"></circle></svg></button>
+        <button class="app-icon-button display-mode-button active" data-display-mode="desktop" title="Desktop view" aria-label="Desktop view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="13" rx="1.5"></rect><path d="M8 21h8M12 17v4"></path></svg></button>
+      </div>
+      <button class="app-icon-button" id="searchButton" title="Search" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 5 5"></path></svg></button>
+      <button class="app-icon-button settings-control" id="settingsButton" title="Settings" aria-label="Open Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"></path><path d="M19.4 13.5c.1-.5.1-1 0-1.5l2-1.5-2-3.4-2.4 1a8 8 0 0 0-1.3-.8L15.4 4h-4l-.4 3.3c-.5.2-.9.5-1.3.8l-2.4-1-2 3.4 2 1.5a8 8 0 0 0 0 1.5l-2 1.5 2 3.4 2.4-1c.4.3.8.6 1.3.8l.4 3.3h4l.4-3.3c.5-.2.9-.5 1.3-.8l2.4 1 2-3.4-2.1-1.5Z"></path></svg></button>
     </div>
   </header>
 
@@ -34,7 +42,7 @@
 
   <main id="mainContent">
     <section class="view active dashboard-view" id="dashboardView">
-      <div class="dashboard-status" id="dashboardStatus" aria-live="polite"></div>
+<div class="dashboard-status" id="dashboardStatus" aria-live="polite"></div>
       <div class="dashboard-canvas" id="dashboardCanvas">
 
         <article class="tile tile-map" data-tile="map" data-w="6" data-h="3">
@@ -106,6 +114,15 @@
       </div>
     </section>
 
+
+    <section class="view page-view" id="allTripsView">
+      <div class="page-header">
+        <div><span class="tile-kicker">Trip library</span><h1>All Trips</h1><p>Bundled trips and trips inferred from imported source files.</p></div>
+        <button class="secondary" data-open-page="dashboard">Back to Dashboard</button>
+      </div>
+      <div id="allTripsGrid" class="all-trips-grid"></div>
+    </section>
+
     <section class="view page-view" id="pageView">
       <div class="page-header">
         <div><span class="tile-kicker">Voyara bucket</span><h1 id="pageTitle"></h1><p id="pageDescription"></p></div>
@@ -169,11 +186,15 @@
   </main>
 </div>
 
-<div class="modal-backdrop" id="tripModal" aria-hidden="true">
-  <div class="modal" role="dialog" aria-modal="true">
-    <div class="modal-heading"><h2>Choose a trip</h2><button class="icon-button" id="closeTripModal">×</button></div>
-    <div id="tripOptions" class="trip-options"></div>
-  </div>
+<div class="search-popover" id="searchPopover" aria-hidden="true">
+  <label for="globalSearchInput">Search Voyara</label>
+  <div class="search-row"><input id="globalSearchInput" type="search" placeholder="Trips, places, reservations, notes…"><button id="closeSearchButton" class="icon-button" aria-label="Close search">×</button></div>
+  <div id="globalSearchResults" class="global-search-results"></div>
+</div>
+<div class="trip-popover" id="tripModal" aria-hidden="true">
+  <div class="trip-popover-heading"><strong>Choose a trip</strong><button class="icon-button" id="closeTripModal" aria-label="Close">×</button></div>
+  <div id="tripOptions" class="trip-options"></div>
+  <button class="view-all-trips" id="viewAllTripsButton">View all trips</button>
 </div>
 
 <aside class="detail-pane" id="detailPane" aria-hidden="true">
@@ -183,6 +204,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script type="module" src="src/app.js?v=0.5.1"></script>
+<script type="module" src="src/app.js?v=0.5.5"></script>
 </body>
 </html>
