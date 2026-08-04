@@ -1,113 +1,47 @@
-# Itinerary Dashboard v0.2.0
+# Voyara
 
-A responsive web dashboard that turns scattered Google Drive trip files and matching Gmail messages into a reusable, source-linked trip overview.
+Voyara is a map-first, read-only travel dashboard that turns scattered trip-planning sources into one coherent overview. It presents a continuous interactive map, a date-by-date Morning / Afternoon / Evening itinerary, and supporting summaries for transportation, lodging, activities, alerts, and reference documents. The original Google Docs, Google Sheets, PDFs, and shared links remain the source of truth: when something needs correction, open and update the original source, then refresh Voyara to confirm the dashboard interpreted the change correctly.
 
-## What works in the current prototype
+## Requirements
 
-- Multi-trip selector and seeded dashboards based on the uploaded Japan, China, DTLA, and Hsin-fang planning files.
-- Responsive desktop, tablet, and iPhone layouts.
-- Google OAuth connection for Drive, Docs, Sheets, and read-only Gmail access.
-- Search Google Drive for a trip folder.
-- Import Google Docs, Google Sheets, and text files in that folder.
-- Search Gmail for matching travel messages.
-- Build a first-pass dashboard using transparent rules.
-- Preserve links to every original Google source.
-- Flag incomplete or action-oriented lines for review.
+Voyara is designed as a static web application that can be hosted free on GitHub Pages. It does not require Node, SQL, Google OAuth, or Apps Script for normal use.
 
-The importer is deliberately conservative. It does not pretend that tentative notes are confirmed reservations. Version 1 uses rule-based extraction; a later version can add an AI normalization service and manual correction interface.
+To use Voyara:
 
-## Important connection limitation
+- Open the hosted Voyara web app in a modern browser.
+- Add supported files by drag-and-drop or file selection; Voyara copies imported files into its browser-private project library.
+- Add Google Docs, Google Sheets, Gmail messages, PDFs, or other sources by using links that are already accessible to the user, such as shared-by-link or published links.
+- Keep the original source documents authoritative. Voyara reads and presents information but does not edit the source files.
+- Use the included Voyara workbook/configuration file for source indexing, shared settings, trip discovery hints, and schema/version information where applicable.
+- Browser-local settings and imported copies are private to that browser and device unless the user exports or synchronizes them separately.
 
-A standalone web app cannot reuse the Google account connection inside ChatGPT. It needs its own Google OAuth client. This is a Google security boundary, not a dashboard limitation.
+Some shared links may open correctly in a browser but still block automatic browser-side extraction because of cross-origin restrictions. Voyara should preserve those links as reference sources and allow the user to open or import a downloaded copy.
 
-## Run locally
+## Core experience
 
-1. Install Node.js 20 or later.
-2. In this folder:
+The dashboard centers on two synchronized views:
 
-```bash
-cp .env.example .env
-npm install
-npm start
-```
+- A continuous working map that initially fits the relevant trip cities and locations while still allowing normal pan and zoom into surrounding areas.
+- A compact overview table covering every trip date, with Morning, Afternoon, and Evening blocks. Each block may contain multiple event lines with category chips; selecting a date, event, or map marker opens the corresponding detail view and highlights related locations.
 
-3. Open `http://localhost:8787`.
+Supporting tiles summarize key trip components without replacing the visual overview. Complete source documents remain available through the reference viewer.
 
-The seeded sample dashboards work without Google OAuth.
+## Development and release policy
 
-## Enable Google Drive, Docs, Sheets, and Gmail
+Voyara uses semantic versioning. Every generated release ZIP must increment the version as appropriate, synchronize all active version references, update cache-busting references, update this README, and verify that no conflicting version strings remain before packaging.
 
-In Google Cloud Console:
+The release ZIP is named `voyara-<version>.zip`, and the internal root folder remains `Voyara/`.
 
-1. Create or select a project.
-2. Enable:
-   - Google Drive API
-   - Google Docs API
-   - Google Sheets API
-   - Gmail API
-3. Configure the OAuth consent screen.
-4. Create a **Web application** OAuth client.
-5. Add this authorized redirect URI:
+## Version history
 
-```text
-http://localhost:8787/auth/google/callback
-```
+### 0.3.0
 
-6. Copy the client ID and secret into `.env`:
+Voyara was redesigned as a static, GitHub Pages-compatible, map-first application. This release removed Node, Express, SQL, OAuth, and Apps Script dependencies from the core product; added a continuous interactive map; added a Morning / Afternoon / Evening trip overview with multi-line event blocks and hidden scrollbar tracks; synchronized map markers, dates, and detail views; added drag-and-drop copy-into-project source management using browser-local storage; added Settings and workbook configuration concepts; and renamed the product to Voyara.
 
-```text
-GOOGLE_CLIENT_ID=...
-GOOGLE_CLIENT_SECRET=...
-GOOGLE_REDIRECT_URI=http://localhost:8787/auth/google/callback
-SESSION_SECRET=use-a-long-random-value
-```
+### 0.2.0
 
-Restart the server, select **Connect Google**, and approve read-only access.
+Added the first functional multi-trip interface with trip selection, an All Trips view, basic trip management, itinerary, booking, transportation, places, sources, responsive layouts, and local persistence APIs. This remained primarily a local prototype and still depended on a Node server.
 
-## Suggested Google Drive organization
+### 0.1.0
 
-The importer works best when each trip has one parent folder, but the files inside may remain freeform and incomplete:
-
-```text
-Travel/
-  Japan 2027/
-    planning notes
-    flight research
-    hotel comparison
-    confirmations
-    packing list
-```
-
-## Privacy
-
-- Google scopes are read-only.
-- OAuth tokens are kept in the local server session.
-- Imported dashboard data is stored in `data/trips.json`.
-- Do not deploy publicly without replacing the default in-memory session store, adding HTTPS, encrypting stored tokens, and restricting OAuth users.
-
-## Project structure
-
-```text
-server.js
-public/
-  index.html
-  styles.css
-  app.js
-data/
-  trips.json
-.env.example
-package.json
-```
-
-
-## Version status
-
-The current release is **0.2.0**, not the finished 1.0.0. The implemented and remaining acceptance items are tracked in `docs/version-1-acceptance.md`.
-
-## New in 0.2.0
-
-- Functional All Trips page and trip switching
-- Local trip create/edit/delete workflow
-- Real navigation between dashboard views
-- Travel Mode, Itinerary, Bookings, Transportation, Places, and Sources screens
-- Responsive phone bottom navigation and compact travel-day presentation
+Created the initial Itinerary Dashboard prototype with seeded sample trips, responsive dashboard cards, basic Google Drive and Gmail integration scaffolding, source links, and a local Node/Express server.
